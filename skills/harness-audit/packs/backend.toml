@@ -232,3 +232,35 @@ concern = "code-quality"
 what = "コメントアウトしたコードと Issue の無い TODO を検査している（ruff の ERA・TD、golangci-lint の godox、eradicate、flake8-todos）"
 langs = ["python", "go"]
 text = ['re:(?<![\w-])ERA(001)?(?![\w-])', 're:(?<![\w-])TD00[1-7](?![\w-])', 're:"TD"', 'godox', 'eradicate', 'flake8-todos']
+
+[[expect]]
+id = "be-general-rules"
+stage = "define"
+concern = "code-quality"
+what = "言語に依存しない書き方の規則（例外の扱い・ログの書き方・名前の付いた定数・入れ子の深さ・頼まれたことだけを変える）を決めている"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*coding*.md", "docs/**/*style*.md", "docs/**/*convention*.md", "docs/**/*guideline*.md"]
+text = ['re:(?i)(never|do not|don.t)\s+(catch|swallow)', 're:(?i)bare\s+except', 're:(?i)magic\s+numbers?', 're:(?i)(nesting|nested)\s+depth', 're:(?i)early\s+return', 're:(?i)structured\s+log', 're:(?i)only\s+(change|modify)\s+what', 're:例外を?握りつぶ', 're:マジックナンバー', 're:入れ子', 're:早期リターン', 're:頼まれ(た|ていない)']
+
+[[expect]]
+id = "be-error-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "例外・エラーの握りつぶしを検査している（ruff の BLE・E722・S110・TRY、golangci-lint の errcheck・errorlint・wrapcheck・nilerr）"
+langs = ["python", "go"]
+text = ['re:(?<![\w-])BLE(001)?(?![\w-])', 're:(?<![\w-])E722(?![\w-])', 're:(?<![\w-])S110(?![\w-])', 're:"TRY"', 're:(?<![\w-])TRY\d{3}(?![\w-])', 'errcheck', 'errorlint', 'wrapcheck', 'nilerr']
+
+[[expect]]
+id = "be-log-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "デバッグ用の出力とログの書き方を検査している（ruff の T20・G・LOG、golangci-lint の sloglint・forbidigo）"
+langs = ["python", "go"]
+text = ['re:"T20"', 're:(?<![\w-])T201(?![\w-])', 're:(?<![\w-])G004(?![\w-])', 're:"LOG"', 'sloglint', 'forbidigo']
+
+[[expect]]
+id = "be-type-strict"
+stage = "enforce"
+concern = "code-quality"
+what = "型の検査を厳しい設定で動かしている（mypy の strict、pyright の strict）"
+langs = ["python"]
+text = ['re:(?s)\[(tool\.)?mypy\][^\[]{0,600}?\bstrict\s*=\s*true', 're:mypy[^\n]{0,80}--strict(?![\w-])', 're:typeCheckingMode\s*[=:]\s*"strict"']

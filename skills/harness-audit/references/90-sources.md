@@ -33,6 +33,21 @@
 - Robert C. Martin『Clean Code』4 章 Comments（Journal Comments・Attributions and Bylines・Commented-Out Code）。要約：https://www.informit.com/articles/article.aspx?p=1323427
 - ruff — ERA001 commented-out-code：https://docs.astral.sh/ruff/rules/commented-out-code/ ・ TD003 missing-todo-link：https://docs.astral.sh/ruff/rules/missing-todo-link/
 
+## 書き方の規則（言語に依存しない観点）
+
+- Google Python Style Guide — 2.4 Exceptions（すべてを受ける except を使わない・try の中を小さく）、2.5 Mutable Global State、2.12 Default Argument Values、3.16 Naming：https://google.github.io/styleguide/pyguide.html
+- Go Code Review Comments — Handle Errors（`_` で捨てない）、Indent Error Flow（異常を先に処理する）、In-Band Errors、Variable Names：https://go.dev/wiki/CodeReviewComments
+- .NET Framework Design Guidelines — Exception Throwing（エラーコードを返さない・通常の分岐に例外を使わない・公開メンバーの例外を文書にする）：https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/exception-throwing
+- Rust API Guidelines — C-GOOD-ERR・C-FAILURE・C-CASE・C-CONV：https://rust-lang.github.io/api-guidelines/checklist.html
+- TypeScript — `strict` と `noUncheckedIndexedAccess`：https://www.typescriptlang.org/tsconfig/#strict
+- OWASP Logging Cheat Sheet — 構造化した形式・レベルの使い分け・記録してはいけない値：https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+- Martin Fowler — FlagArgument：https://martinfowler.com/bliki/FlagArgument.html ・ CommandQuerySeparation：https://martinfowler.com/bliki/CommandQuerySeparation.html
+- Refactoring.guru — コードの臭いの一覧：https://refactoring.guru/refactoring/smells ・ Speculative Generality：https://refactoring.guru/smells/speculative-generality
+- SonarSource — Clean Code の属性（Consistency・Intentionality・Adaptability・Responsibility）：https://docs.sonarsource.com/sonarcloud/improving/clean-code/definition.md 。現行の SonarQube Server は 3 つのソフトウェア品質（Security・Reliability・Maintainability）に移っている
+- ISO/IEC 25010 — 保守性の副特性（Modularity・Reusability・Analysability・Modifiability・Testability）：https://iso25000.com/en/iso-25000-standards/iso-25010?start=5
+- GitClear — AI Assistant Code Quality 2025（コピーして貼った行の増加と、移動・整理の減少。コード分析の製品を売る会社の報告）：https://www.gitclear.com/ai_assistant_code_quality_2025_research
+- 各リンターの規則一覧（規則 ID の実在はここで確かめる）：ruff https://docs.astral.sh/ruff/rules/ ・ typescript-eslint https://typescript-eslint.io/rules/ ・ golangci-lint https://golangci-lint.run/usage/linters/ ・ clippy https://rust-lang.github.io/rust-clippy/master/ ・ detekt https://detekt.dev/docs/rules/ ・ Checkstyle https://checkstyle.org/checks.html
+
 ## アーキテクチャと設計判断
 
 - Neal Ford ほか『Building Evolutionary Architectures』（fitness function：アーキテクチャの規則をテストとして実行する）

@@ -133,3 +133,18 @@ stage = "enforce"
 concern = "code-quality"
 what = "コメントアウトしたコードと TODO を検査している（eslint-plugin-sonarjs の no-commented-code、eslint の no-warning-comments）"
 text = ['no-commented-code', 'no-warning-comments']
+
+[[expect]]
+id = "fe-type-strict"
+stage = "enforce"
+concern = "code-quality"
+what = "TypeScript を strict で動かし、any と型の検査の抑止を検査している（tsconfig の strict、typescript-eslint の no-explicit-any・ban-ts-comment）"
+search_in = ["**/tsconfig*.json", "**/typescript/*.json", "**/tsconfig/*.json", "**/eslint.config.*", "**/.eslintrc*", "**/package.json"]
+text = ['re:"strict"\s*:\s*true', 'no-explicit-any', 'ban-ts-comment']
+
+[[expect]]
+id = "fe-general-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "デバッグ用の出力・入れ子の深さ・名前の無い数値を検査している（eslint の no-console・max-depth、no-magic-numbers）"
+text = ['no-console', 'max-depth', 'no-magic-numbers']

@@ -45,6 +45,16 @@ quick だけなら、最初に読むのは `evaluation-model.md` と `five-stage
 
 ## 手順
 
+### 0. 新しい版があるかを確かめる
+
+セッションで最初にこのスキルを使うときに 1 回だけ、`python scripts/update_check.py` を実行する。公開リポジトリ（GitHub の Brian-LEE0/harness-audit）の `VERSION` と、手元の `VERSION` を比べるだけで、何も書き換えない。
+
+- `update-available`：新しい版の版番号と変更点（`changes`）を利用者に見せ、更新するかを聞く。同意があれば、フォルダに置いた場合は `python scripts/update_check.py --apply` を実行する（前の版は `<スキルのフォルダ>.bak-<日時>` に残る）。プラグインで入れた場合は、`/plugin marketplace update harness-audit` を実行するよう案内する。更新したら、新しい `SKILL.md` を読み直してから続ける
+- `up-to-date`・`local-newer`・`skipped`：何も言わずに進める
+- `unknown`（ネットワークが無いなど）：確かめられなかったことを報告に 1 行書き、そのまま進める
+
+利用者の同意なしに更新しない。取得した版を読まずに実行することになるためである。確かめること自体を止めたい利用者は、環境変数 `HARNESS_AUDIT_NO_UPDATE_CHECK=1` を設定する。
+
 ### 1. 対象と範囲を決める
 
 対象リポジトリの絶対パスとモードを決める。対象に `harness-audit.toml` があれば読む。無ければ既定値で進め、推定した内容を報告に書く（設定の書き方は `assets/harness-audit.example.toml`）。
@@ -55,7 +65,7 @@ quick だけなら、最初に読むのは `evaluation-model.md` と `five-stage
 python <このスキル>/scripts/audit.py quick <対象リポジトリ> --out <作業フォルダ> [--purpose <目的>]
 ```
 
-先に目的を判定したら（`references/40-build/purpose-profiles.md`）、`--purpose web-service` のように渡す。目的に合わない期待は採点表の骨組みで「－」（対象外）になる。スクリプトが言語を見つけたのに扱うパックが無いときは、骨組みに「パックなし」の行が出るので、`references/20-concerns/` を見て手で採点する。スタックはコードから検出するので、計画しかないシードやテンプレートのリポジトリでは、予定のスタックの行が出ない。そのときは `harness-audit.toml` の `[stacks] declared = ["backend", "frontend", "terraform"]` に予定のスタックを書くと、コードが無くても行を作る（`assets/harness-audit.example.toml`）。
+先に目的を判定したら（`references/40-build/purpose-profiles.md`）、`--purpose web-service` のように渡す。目的に合わない期待は採点表の骨組みで「－」（対象外）になる。スクリプトが言語を見つけたのに扱うパックが無いときは、骨組みに「パックなし」の行が出るので、`references/20-concerns/` を見て手で採点する。言語に固有の書き方の規則（null の扱い・非同期・エラーの包み方など）がこのスキルの参照ファイルに無い言語は、その言語の公式のスタイルガイドとリンターの規則一覧を Web で調べ、出典の URL つきで規則を書く（`references/20-concerns/code-quality.md` の「言語に固有の規則が足りないとき」）。規則 ID は記憶で書かず、規則一覧のページで実在を確かめる。スタックはコードから検出するので、計画しかないシードやテンプレートのリポジトリでは、予定のスタックの行が出ない。そのときは `harness-audit.toml` の `[stacks] declared = ["backend", "frontend", "terraform"]` に予定のスタックを書くと、コードが無くても行を作る（`assets/harness-audit.example.toml`）。
 
 `result.json` の一部だけを見たいときは、自分で表示用のコードを書かず、`audit.py quick … --print <キー>`（例：`--print enforcement.done_command`）を使う。Windows で自分で書いた 1 行のコードから日本語を表示するときは、`PYTHONIOENCODING=utf-8` を付けると cp1252 の `UnicodeEncodeError` を避けられる。
 
@@ -153,5 +163,6 @@ python <このスキル>/scripts/audit.py quick <対象リポジトリ> --out <�
 | `scripts/audit.py quick` | 棚卸し・読み込みの経路・明確さ・自動検査・効果の測定・非機能要件・スタック検出をまとめて実行し、`result.json` と `report-draft.md` を出す |
 | `scripts/probe_run.py` | 新しいセッションで理解度の質問を N 回実行し、答え・読んだファイル・費用を集める |
 | `scripts/task_run.py` | 対象のコピーの中でコードの課題を N 回実行し、ゲートの結果と差分を集める |
+| `scripts/update_check.py` | 公開リポジトリに新しい版があるかを確かめる。`--apply` で置き換える（利用者の同意があるときだけ） |
 
 どのスクリプトも `--help` で使い方を表示する。Python 3.11 以上の標準ライブラリだけで動く。

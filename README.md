@@ -20,10 +20,10 @@ Each relevant area is scored 0–5 across **5 stages**:
 | Stage | Question |
 |---|---|
 | ① Written down | Are the rules and specs documented in statements you can check yes/no? |
-| ② Reachable | Is there one entry document, with a path from it to every rule? |
-| ③ Loaded | Are the rules that matter always loaded into context, within a line budget? |
+| ② Paved path | For things you create again and again (endpoints, tables, modules), is there one template, generator or exemplar to copy, and does it pass the gates? |
+| ③ Loaded | Is there one entry document that links to every rule, and are the rules that matter loaded into context within a line budget? |
 | ④ Enforced | Does a gate actually stop violations, and has anyone tried to break it? |
-| ⑤ Measured | Is compliance counted, so drift gets noticed? |
+| ⑤ Measured | Are exceptions counted with a ceiling, and is agreement across fresh sessions re-measured after harness changes and on a schedule? |
 
 …and **6 clarity attributes**: easy to find, checkable, one source of truth, no contradictions, predictable structure, has examples.
 
@@ -88,6 +88,10 @@ git clone https://github.com/Brian-LEE0/harness-audit.git; New-Item -ItemType Di
 ```
 
 To install for one project only, copy it into `<project>/.claude/skills/` instead.
+
+### Updates
+
+The first time the skill runs in a session, it compares its `VERSION` with this repository's and, if a newer version exists, shows the changes and asks before updating. Folder installs are updated by `scripts/update_check.py --apply` (the previous version is kept as a backup). Plugin installs are told to run `/plugin marketplace update harness-audit`. Set `HARNESS_AUDIT_NO_UPDATE_CHECK=1` to turn the check off.
 
 ### Requirements
 
