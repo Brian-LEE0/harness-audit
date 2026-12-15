@@ -1,4 +1,4 @@
-"""①定義の明確さ：曖昧な語・規則 ID の重複定義・例の有無を測る。"""
+"""①明文化の明確さ：曖昧な語・規則 ID の重複定義・例の有無を測る。"""
 from __future__ import annotations
 
 import re

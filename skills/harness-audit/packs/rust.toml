@@ -10,15 +10,15 @@ detect = ["{,*/,*/*/}Cargo.toml"]
 [[expect]]
 id = "rs-clippy"
 stage = "enforce"
-concern = "structure"
-what = "clippy を警告で失敗させる設定（-D warnings か [lints] の deny）で CI で実行している"
+concern = "code-quality"
+what = "clippy を、警告で失敗する設定（-D warnings か [lints] の deny）にして CI で実行している"
 files = ["clippy.toml", ".clippy.toml"]
 text = ['cargo\s+clippy', 're:clippy[^\n]*-D\s*warnings', 're:(?m)^\[(workspace\.)?lints\.clippy\]']
 
 [[expect]]
 id = "rs-fmt"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "rustfmt の差分を CI で検査している（cargo fmt --check）"
 files = ["rustfmt.toml", ".rustfmt.toml"]
 text = ['cargo\s+fmt[^\n]*--check', 're:cargo\s+fmt\s+--all\s+--\s+--check']
@@ -61,3 +61,10 @@ id = "rs-unsafe"
 concern = "structure"
 question = "このリポジトリで unsafe・unwrap・expect をどんな場合に使ってよく、どんな場合に禁止していますか。どの設定で検査していますか。"
 answer_hint = "clippy の lint（unwrap_used など）と [lints] の設定、例外の書き方"
+
+[[expect]]
+id = "rs-complexity"
+stage = "enforce"
+concern = "code-quality"
+what = "clippy の複雑さ・長さの規則を有効にし、上限を決めている（cognitive_complexity・too_many_lines・too_many_arguments、clippy.toml の threshold）"
+text = ['cognitive_complexity', 'cognitive-complexity-threshold', 'too_many_lines', 'too-many-lines-threshold', 'too_many_arguments', 'too-many-arguments-threshold']

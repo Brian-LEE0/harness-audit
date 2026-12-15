@@ -252,7 +252,7 @@ def analyze(repo: Repo, gate_files: list[str], spec_files: list[str],
 
 
 def unpacked_languages(stacks: dict, langs: dict) -> list[str]:
-    """言語は見つかったが、それを扱うパックが検出されていないもの。採点表に手で行を加える候補。"""
+    """言語は見つかったが、それを扱うパックが検出されていないもの。採点表に手作業で行を加える候補。"""
     covered: set[str] = set()
     pack_langs = {}
     for pk in load_packs():

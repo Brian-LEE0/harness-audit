@@ -12,14 +12,14 @@ detect_min = 3
 [[expect]]
 id = "fe-lint"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "ESLint などのリンターとフォーマッター（Prettier・Biome）を CI で実行している"
 files = ["eslint.config.*", ".eslintrc*", "biome.json", ".prettierrc*", "**/eslint.config.*"]
 
 [[expect]]
 id = "fe-types"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "TypeScript の strict と型検査を CI で実行している"
 text = ['"strict"\s*:\s*true', 'tsc\s+(-b|--noEmit|--build)', 'vue-tsc', 'svelte-check']
 
@@ -112,3 +112,17 @@ what = "フロントエンドの仕様が状態の置き場所・データ取得
 purposes = ["web-service", "frontend", "mobile"]
 scope = "docs"
 text = ['状態の置き場所', 'state management', 'TanStack Query', 'React Query', 'Zustand', 'Redux', 'コンポーネントの層', 'feature-sliced']
+
+[[expect]]
+id = "fe-complexity"
+stage = "enforce"
+concern = "code-quality"
+what = "部品と関数の複雑さ・長さの上限を検査している（eslint の complexity・max-lines-per-function・max-lines、eslint-plugin-sonarjs、Biome の noExcessiveCognitiveComplexity）"
+text = ['"complexity"', 're:\bcomplexity\s*:', 'max-lines-per-function', 'max-lines', 'sonarjs', 'noExcessiveCognitiveComplexity']
+
+[[expect]]
+id = "fe-library-rules"
+stage = "enforce"
+concern = "code-quality"
+what = "フレームワーク固有の規則をプラグインで検査している（eslint-plugin-react-hooks・eslint-plugin-vue・eslint-plugin-svelte・@angular-eslint・@next/eslint-plugin-next・@tanstack/eslint-plugin-query）"
+text = ['react-hooks', 'exhaustive-deps', 'eslint-plugin-vue', 're:plugin:vue/', 'eslint-plugin-svelte', '@angular-eslint', '@next/eslint-plugin-next', 'next/core-web-vitals', '@tanstack/eslint-plugin-query']

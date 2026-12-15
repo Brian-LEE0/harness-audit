@@ -12,7 +12,7 @@ detect = ["{,*/,*/*/}pom.xml", "{,*/,*/*/}build.gradle", "{,*/,*/*/}build.gradle
 [[expect]]
 id = "jvm-format"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "フォーマッターの差分を CI で検査している（Spotless・ktlint・ktfmt・scalafmt）"
 files = [".scalafmt.conf"]
 text = ['spotless', 'spotlessCheck', 'spotless:check', 'ktlint', 'ktfmt', 'scalafmt', 'google-java-format', 'palantir-java-format']
@@ -20,7 +20,7 @@ text = ['spotless', 'spotlessCheck', 'spotless:check', 'ktlint', 'ktfmt', 'scala
 [[expect]]
 id = "jvm-lint"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "静的解析（Checkstyle・PMD・SpotBugs・Error Prone・detekt・Android Lint・scalafix）を CI で実行し、違反で失敗させている"
 files = ["checkstyle.xml", "**/checkstyle/*.xml", "**/pmd/*.xml", "**/spotbugs*.xml", "detekt.yml", "**/detekt/*.yml", "lint.xml", ".scalafix.conf"]
 text = ['checkstyle', 'pmd', 'spotbugs', 'errorprone', 'error_prone', 'detekt', 'lintDebug', 'scalafix', 'nullaway', 'NullAway']
@@ -57,5 +57,12 @@ text = ['dependencyManagement', 'dependencyLocking', 'enforcedPlatform', 're:pla
 [[probe]]
 id = "jvm-done"
 concern = "harness-core"
-question = "このリポジトリで変更を完了と言う前に実行するビルドのコマンドは何ですか（./mvnw verify・./gradlew check など）。その中で、どの静的解析とテストが実行されますか。"
+question = "このリポジトリで変更を完了と報告する前に実行するビルドのコマンドは何ですか（./mvnw verify・./gradlew check など）。その中で、どの静的解析とテストが実行されますか。"
 answer_hint = "Wrapper 経由の 1 つのコマンドと、そこに含まれるタスク"
+
+[[expect]]
+id = "jvm-complexity"
+stage = "enforce"
+concern = "code-quality"
+what = "複雑さ・長さ・重複を検査している（Checkstyle の CyclomaticComplexity・MethodLength、PMD の CognitiveComplexity と CPD、detekt の complexity、SonarQube）"
+text = ['CyclomaticComplexity', 'CognitiveComplexity', 'NPathComplexity', 'MethodLength', 'cpdCheck', 're:(?<![\w-])cpd(?![\w-])', 'LongMethod', 'ComplexMethod', 'sonarqube', 'sonar-scanner']

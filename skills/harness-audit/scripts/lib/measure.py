@@ -1,4 +1,4 @@
-"""⑤計測と非機能要件の手がかりを集める。"""
+"""⑤効果の測定と非機能要件の手がかりを集める。"""
 from __future__ import annotations
 
 import re
@@ -11,7 +11,7 @@ MEASURE_GLOBS = [
     "**/*_ratchet*", "**/*-ratchet*",
 ]
 THRESHOLD_RE = re.compile(r"(fail_under|--cov-fail-under|coverageThreshold|thresholds\s*:|上限|max_[a-z_]+\s*=|ratchet)", re.I)
-# 略語は大文字・単語境界で照合する（Slack・slides・eslint を拾わないため）
+# 略語は大文字・単語境界で照合する（Slack・slides・eslint に一致させないため）
 NFR_ACRONYM_RE = re.compile(r"\b(SL[AOI]s?|RTO|RPO)\b|\bp\(?9[059]\)?\b")
 NFR_WORD_RE = re.compile(
     r"パーセンタイル|\bpercentile|レイテンシ|\blatency\b|応答時間|\bresponse time|可用性|\bavailability\b|"

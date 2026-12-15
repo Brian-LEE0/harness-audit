@@ -26,7 +26,7 @@ detect_ignore = ["scripts/**", "tools/**", "hack/**", "bench/**", "benchmarks/**
 [[expect]]
 id = "be-lint"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "言語の標準のリンターとフォーマッター（ruff・eslint・golangci-lint・go vet・rubocop・phpstan・credo など）を CI で実行している"
 langs = ["python", "go", "typescript", "javascript", "ruby", "php", "elixir"]
 files = ["ruff.toml", ".ruff.toml", ".golangci.yml", ".golangci.yaml", ".golangci.toml", ".rubocop.yml", "phpstan.neon", "phpstan.neon.dist", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", ".credo.exs"]
@@ -35,7 +35,7 @@ text = ['ruff\s+(check|format)', '\[tool\.ruff', 'flake8', 'pylint', 'eslint', '
 [[expect]]
 id = "be-types"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "型検査（mypy・pyright・tsc・sorbet・phpstan の高い level）を CI で実行している。コンパイルする言語では不要"
 langs = ["python", "typescript", "javascript", "ruby", "php"]
 text = ['mypy', 'pyright', 'basedpyright', '\[tool\.mypy', 'tsc\s+(--noEmit|-b|--build)', 'sorbet', 'srb\s+tc', 'steep\s+check', 're:(?m)^\s*level\s*:\s*(max|[6-9])\b']
@@ -183,3 +183,36 @@ what = "バックエンドの仕様が API の約束（エラー応答の形・�
 purposes = ["web-service", "api", "sdk"]
 scope = "docs"
 text = ['RFC\s*9457', 'RFC\s*7807', 'problem\+json', 'ページ分割', 'pagination', 're:(?i)cursor[- ]based', 'next_cursor', 'nextCursor', 'エラー応答', 'error response', 'API\s*versioning', 'API の版']
+
+[[expect]]
+id = "be-complexity"
+stage = "enforce"
+concern = "code-quality"
+what = "関数の複雑さ・長さ・引数の数の上限を検査している（ruff の C901・PLR09、radon・xenon、golangci-lint の gocyclo・gocognit・funlen、eslint の complexity・max-lines-per-function、rubocop の Metrics、phpmd）"
+langs = ["python", "go", "typescript", "javascript", "ruby", "php"]
+text = ['re:\bC90', 'max-complexity', 'PLR09', 're:"PL"', 'radon', 'xenon', 'gocyclo', 'gocognit', 'funlen', 'cyclop', '"complexity"', 're:\bcomplexity\s*:', 'max-lines-per-function', 'sonarjs', 'Metrics/(Cyclomatic|Method|Abc|Perceived)', 'phpmd']
+
+[[expect]]
+id = "be-duplication"
+stage = "enforce"
+concern = "code-quality"
+what = "重複したコードを検査している（jscpd・golangci-lint の dupl・pylint の duplicate-code・flay・phpcpd・SonarQube）"
+langs = ["python", "go", "typescript", "javascript", "ruby", "php"]
+files = [".jscpd.json", "sonar-project.properties"]
+text = ['jscpd', 're:(?<![\w-])dupl(?![\w-])', 'duplicate-code', 'R0801', 'flay', 'phpcpd', 'sonar-scanner', 'sonarqube', 'sonarcloud']
+
+[[expect]]
+id = "be-dead-code"
+stage = "enforce"
+concern = "code-quality"
+what = "未使用のコード（関数・export・変数）を検査している（vulture・knip・ts-prune・staticcheck の unused・deadcode・ruff の F401/F841）"
+langs = ["python", "go", "typescript", "javascript"]
+text = ['vulture', 'knip', 'ts-prune', 'unimported', 're:(?<![\w-])unused(?![\w-])\s*:', 'deadcode', 'F401', 'F841', 'noUnusedLocals']
+
+[[expect]]
+id = "be-lang-rules"
+stage = "deliver"
+concern = "code-quality"
+what = "言語ごとの書き方の規則が、その言語のファイルを編集するときに読み込まれる（.claude/rules/*.md の paths: で言語の拡張子を指定、言語ごとのフォルダの CLAUDE.md）"
+search_in = [".claude/rules/**/*.md", "**/.claude/rules/**/*.md"]
+text = ['re:(?m)^\s*(paths|globs)\s*:.*\*\.(py|go|ts|tsx|js|rb|php|java|kt|cs|rs)\b', 're:(?m)^\s*-\s*["\x27]?[^\n]*\*\.(py|go|ts|tsx|js|rb|php|java|kt|cs|rs)\b']

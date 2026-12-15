@@ -1,4 +1,4 @@
-"""④強制：ゲートが実際に呼ばれるか、CI が動きうるか、hooks の代わりがあるかを調べる。"""
+"""④自動検査：ゲートが実際に呼ばれるか、CI が動きうるか、hooks の代わりがあるかを調べる。"""
 from __future__ import annotations
 
 import json
@@ -38,7 +38,7 @@ CI_GLOBS = {
     "buildkite": [".buildkite/pipeline.yml"],
     "tekton": [".tekton/*.yaml"],
 }
-# 既定のフォルダの外にあるゲートも拾う：check_*/verify_* のような名前のスクリプト（テスト・vendor・例は除く）
+# 既定のフォルダの外にあるゲートも対象に含める：check_*/verify_* のような名前のスクリプト（テスト・vendor・例は除く）
 LOOSE_GATE_RE = re.compile(r"^(check|verify|lint|validate|guard|enforce)[-_][\w.-]+\.(py|sh|js|mjs|ts|ps1|rb|go)$", re.I)
 LOOSE_GATE_DIRS = ("hack/", ".github/scripts/", "scripts/", "tools/", "ci/", "bin/")
 NOT_GATE_DIR_RE = re.compile(r"(^|/)(tests?|testdata|fixtures|examples?|vendor|third_party|node_modules)/")
@@ -105,7 +105,7 @@ def _done_command(repo: Repo, inv: dict, runners: list[str], targets: dict[str, 
     cands = []
     for d in docs:
         text = text_of(repo, d) or ""
-        # コマンドはコードの部分（`...` と ``` のブロック）だけから集める。本文の英語に紛れた make などを拾わない
+        # コマンドはコードの部分（`...` と ``` のブロック）だけから集める。本文の英語に紛れた make などを集めない
         code = "\n".join(re.findall(r"(?ms)^```[^\n]*\n(.*?)^```", text) + re.findall(r"`([^`\n]+)`", text))
         for m in DONE_CMD_RE.finditer(code):
             cmd = m.group(1).strip()
@@ -198,7 +198,7 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
                 if g not in scanned and (g.endswith((".sh", ".yml", ".yaml", ".ps1"))
                                          or re.search(r"(run_all|run-all|all_checks|verify|gate)", base)):
                     frontier.append(g)
-    # ランナーから呼ばれていなくても、テストから import・実行されていれば、テスト経由で CI に乗っている可能性がある
+    # ランナーから呼ばれていなくても、テストから import・実行されていれば、テスト経由で CI で実行されている可能性がある
     unref = [g for g in gates if g not in reached_from]
     test_files = [f for f in repo.files if ("/tests/" in f or f.rsplit("/", 1)[-1].startswith("test_"))
                   and f.endswith((".py", ".ts", ".js", ".sh"))]

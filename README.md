@@ -29,6 +29,19 @@ Each relevant area is scored 0–5 across **5 stages**:
 
 Every judgment criterion comes with pass / fail / borderline examples, so scores stay consistent without rigid rules. Cells that don't apply to the repository's purpose are marked "–" with a reason instead of being forced into a score.
 
+The areas are 11 concerns in 4 groups, and each concern belongs to exactly one group. A boundary table decides which concern scores a given rule, so the same defect is never penalized twice:
+
+| Group | Concerns |
+|---|---|
+| Foundation | rule ledger and definition of done |
+| Design | technology choices and versions; folder layout and file naming; layer dependencies and module boundaries; system specs |
+| Quality | coding conventions and static analysis, per language, library and design pattern (complexity, duplication, dead code, baselines for existing violations); test policy; keeping specs and docs in sync with code |
+| Operations | secrets, permissions and production rollout; API limits and SLOs; availability and recovery (RTO / RPO, backups) |
+
+It scores the harness, not the code: one complex function costs no points, but having no complexity limit, or not checking it, does. Polyglot repositories get one code-quality row per language.
+
+On larger repositories the skill splits independent work across subagents: rows by group or stack, code quality by language, one gate check per subagent. The main session then merges the results and checks them for double counting.
+
 It also checks non-functional requirements (SLA / SLO / SLI, availability, data freshness): are they written as numbers with units, and can they be traced into code (timeouts, alerts, SLO definitions)?
 
 If your organization blocks repository hooks (`allowManagedHooksOnly`), the skill looks for enforcement elsewhere: a verify command, `permissions.deny`, git hooks, and CI.

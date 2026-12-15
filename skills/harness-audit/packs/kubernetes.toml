@@ -41,7 +41,7 @@ text = ['re:(?m)^\s*limits\s*:\s*$', 'readinessProbe\s*:', 'livenessProbe\s*:', 
 id = "k8s-pdb"
 stage = "define"
 concern = "availability"
-what = "止められない workload に PodDisruptionBudget と複数のレプリカ（または HPA）がある"
+what = "停止できない workload に PodDisruptionBudget と複数のレプリカ（または HPA）がある"
 scope = "code"
 text = ['kind:\s*PodDisruptionBudget', 'kind:\s*HorizontalPodAutoscaler', 'topologySpreadConstraints\s*:']
 
@@ -65,7 +65,7 @@ text = ['re:Bash\((kubectl (apply|delete|replace|patch|scale)|helm (install|upgr
 id = "k8s-gitops"
 stage = "start"
 concern = "security-ops"
-what = "反映を GitOps（Argo CD・Flux）か 1 つのコマンドにまとめ、手で kubectl を打たずに済むようにしている"
+what = "反映を GitOps（Argo CD・Flux）か 1 つのコマンドにまとめ、手作業で kubectl を実行せずに済むようにしている"
 purposes = ["k8s-config", "web-service", "api"]
 scope = "code"
 text = ['argoproj\.io/', 'kustomize\.toolkit\.fluxcd\.io', 'helm\.toolkit\.fluxcd\.io', 'source\.toolkit\.fluxcd\.io']

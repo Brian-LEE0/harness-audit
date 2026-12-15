@@ -10,15 +10,15 @@ detect = ["{,*/}*.sln", "{,*/}*.slnx", "{,*/,*/*/,*/*/*/}*.csproj", "{,*/,*/*/,*
 [[expect]]
 id = "dn-format"
 stage = "enforce"
-concern = "structure"
-what = "dotnet format --verify-no-changes（か CSharpier の check）を CI で実行している"
+concern = "code-quality"
+what = "dotnet format --verify-no-changes（または CSharpier の check）を CI で実行している"
 files = [".csharpierrc", ".csharpierrc.json"]
 text = ['dotnet\s+format[^\n]*--verify-no-changes', 'csharpier\s+(check|--check)']
 
 [[expect]]
 id = "dn-analyzers"
 stage = "enforce"
-concern = "structure"
+concern = "code-quality"
 what = "アナライザー（AnalysisLevel・EnforceCodeStyleInBuild・StyleCop・SonarAnalyzer）を有効にし、警告をエラーにしている（TreatWarningsAsErrors）"
 files = ["Directory.Build.props", "**/Directory.Build.props", "stylecop.json", "**/stylecop.json"]
 text = ['TreatWarningsAsErrors', 'EnforceCodeStyleInBuild', 'AnalysisLevel', 'AnalysisMode', 'StyleCop\.Analyzers', 'SonarAnalyzer\.CSharp', 're:-warnaserror']
@@ -57,3 +57,10 @@ id = "dn-new-project"
 concern = "architecture"
 question = "このソリューションに新しいプロジェクト（クラスライブラリ）を追加するとき、どの層に置き、どのプロジェクトを参照してよく、どの共通の設定ファイルが自動で適用されますか。"
 answer_hint = "層ごとのプロジェクト・参照してよい方向・Directory.Build.props と Directory.Packages.props"
+
+[[expect]]
+id = "dn-complexity"
+stage = "enforce"
+concern = "code-quality"
+what = "複雑さ・保守性・未使用コードの規則を有効にしている（CA1502・CA1505・CA1506、IDE0051・IDE0052、SonarAnalyzer の S3776）"
+text = ['CA1502', 'CA1505', 'CA1506', 'IDE0051', 'IDE0052', 'S3776', 'CodeMetricsConfig']

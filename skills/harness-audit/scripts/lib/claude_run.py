@@ -65,8 +65,8 @@ def preflight() -> str | None:
     out = (r.stdout or "") + (r.stderr or "")
     if '"loggedIn": false' in out or "not logged in" in out.lower():
         return "claude CLI がログインしていない。`claude auth login` を実行してから再度試す。"
-    # ログインしていても、組織の最低バージョンなどで全セッションが起動直後に落ちることがある
-    # （2026-12-15 実測：2.1.314 が「最低 2.1.321」で 30 回中 26 回失敗）。安い 1 回で先に確かめる。
+    # ログインしていても、組織の最低バージョンなどで全セッションが起動直後に失敗することがある
+    # （2026-12-15 実測：2.1.314 が「最低 2.1.321」で 30 回中 26 回失敗）。費用の小さい 1 回の実行で先に確かめる。
     try:
         with tempfile.TemporaryDirectory(prefix="ha-preflight-") as d:
             r = subprocess.run([claude_exe(), "-p", "Reply with OK only.", "--output-format", "json",
@@ -76,7 +76,7 @@ def preflight() -> str | None:
         return f"claude -p の試し実行に失敗した：{e}"
     if r.returncode != 0 or '"is_error":true' in (r.stdout or "").replace(" ", ""):
         tail = ((r.stderr or "") + (r.stdout or "")).strip()[-600:]
-        return f"claude -p の試し実行が失敗した（exit {r.returncode}）。全セッションが同じ理由で落ちるので中止する：\n{tail}"
+        return f"claude -p の試し実行が失敗した（exit {r.returncode}）。全セッションが同じ理由で失敗するので中止する：\n{tail}"
     return None
 
 

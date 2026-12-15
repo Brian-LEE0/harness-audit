@@ -5,12 +5,17 @@ import datetime as dt
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "assets" / "report-template.md"
+# 並びは references/20-concerns/00-index.md の分類の順（基盤 → 設計 → 品質 → 運用）
 CONCERN_LABEL = {
-    "harness-core": "ハーネス自体", "tech-stack": "技術の選定", "structure": "構成",
-    "architecture": "層の依存・パターン", "testing": "テスト", "api-slo": "API の制約・SLO",
-    "availability": "可用性・RTO/RPO", "docs-sync": "文書の同時更新", "security-ops": "秘密情報・破壊的操作",
-    "system-spec": "システムの仕様",
+    "harness-core": "基盤：規則台帳・完了の定義",
+    "tech-stack": "設計：使用技術・バージョン", "structure": "設計：フォルダ構成・命名",
+    "architecture": "設計：層の依存・モジュール境界", "system-spec": "設計：システム仕様",
+    "code-quality": "品質：コーディング規約・静的解析", "testing": "品質：テスト方針",
+    "docs-sync": "品質：仕様書・文書の同期",
+    "security-ops": "運用：秘密情報・権限・本番反映", "api-slo": "運用：API 制約・SLO",
+    "availability": "運用：可用性・復旧",
 }
+CONCERN_ORDER = {cid: i for i, cid in enumerate(CONCERN_LABEL)}
 STAGES = ["define", "start", "deliver", "enforce", "measure"]
 
 
@@ -27,7 +32,7 @@ def _rows(result: dict) -> str:
             c = concerns.setdefault(n["concern"], {s: [] for s in STAGES})
             c["define"].append("●" if n["spec_hits"] else "○")
             c["measure"].append("●" if n["code_hits"] else "○")
-        for cid, stages in concerns.items():
+        for cid, stages in sorted(concerns.items(), key=lambda kv: CONCERN_ORDER.get(kv[0], len(CONCERN_ORDER))):
             cells = []
             for s in STAGES:
                 marks = "".join(stages[s])
@@ -35,7 +40,7 @@ def _rows(result: dict) -> str:
             low = "（検出の確度：低）" if st.get("confidence") == "low" else ""
             rows.append(f"| {st['name']}{low} × {CONCERN_LABEL.get(cid, cid)} | " + " | ".join(cells) + " | |")
     for lang in result.get("unpacked_languages", []):
-        rows.append(f"| {lang}（パックなし。行を手で作る） | | | | | | |")
+        rows.append(f"| {lang}（パックなし。行を手作業で作る） | | | | | | |")
     return "\n".join(rows)
 
 
