@@ -23,12 +23,16 @@ from lib.claude_run import copy_repo, git_baseline, preflight, run_claude  # noq
 
 
 def _default_tools(t: dict) -> list[str]:
-    """編集の道具に加えて、課題の verify コマンドを実行できるようにする（-p では Bash が既定で拒否されるため）。"""
+    """編集の道具に加えて、課題の verify コマンドとファイルの削除を実行できるようにする。
+
+    -p では Bash が既定で拒否される。Windows ではセッションが PowerShell の道具を使うので、両方を許可する。
+    削除は git rm だけを許可する（リポジトリの外を消せないため）。消せないと、消した機能のテストが残る。
+    """
     v = t["verify"]["cmd"] if isinstance(t["verify"], dict) else t["verify"]
     first = v.split("&&")[0].strip().split()[0] if v.strip() else ""
-    tools = ["Read", "Grep", "Glob", "Edit", "Write"]
+    tools = ["Read", "Grep", "Glob", "Edit", "Write", "Bash(git rm:*)", "PowerShell(git rm:*)"]
     if first:
-        tools.append(f"Bash({first}:*)")
+        tools += [f"Bash({first}:*)", f"PowerShell({first}:*)"]
     return tools
 
 

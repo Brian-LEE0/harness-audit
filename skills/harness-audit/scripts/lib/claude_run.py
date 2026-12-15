@@ -70,11 +70,17 @@ def preflight() -> str | None:
     try:
         with tempfile.TemporaryDirectory(prefix="ha-preflight-") as d:
             r = subprocess.run([claude_exe(), "-p", "Reply with OK only.", "--output-format", "json",
-                                "--no-session-persistence", "--max-budget-usd", "0.05"],
+                                "--setting-sources", "project,local", "--no-session-persistence",
+                                "--max-budget-usd", "0.05"],
                                cwd=d, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
         return f"claude -p の試し実行に失敗した：{e}"
-    if r.returncode != 0 or '"is_error":true' in (r.stdout or "").replace(" ", ""):
+    compact = (r.stdout or "").replace(" ", "")
+    # 予算の上限で止まったのは、セッションが起動して応答を始めた証拠なので合格とする。
+    # 既定のモデルが大きいと、最初の応答だけで 0.05 ドルを超えることがある
+    if '"subtype":"error_max_budget_usd"' in compact:
+        return None
+    if r.returncode != 0 or '"is_error":true' in compact:
         tail = ((r.stderr or "") + (r.stdout or "")).strip()[-600:]
         return f"claude -p の試し実行が失敗した（exit {r.returncode}）。全セッションが同じ理由で失敗するので中止する：\n{tail}"
     return None

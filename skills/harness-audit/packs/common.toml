@@ -213,3 +213,18 @@ id = "common-docs"
 concern = "docs-sync"
 question = "このリポジトリでコードを変更したとき、同じ変更で更新しなければならない文書は何ですか。"
 answer_hint = "仕様・文書の同時更新の規則"
+
+[[expect]]
+id = "test-prune-rules"
+stage = "define"
+concern = "testing"
+what = "テストを増やしすぎない規則（既存のテストを先に探す・パラメータ化でまとめる・消した振る舞いのテストを消す）を決めている"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*test*.md"]
+text = ['re:(?i)parametri[sz]e', 're:(?i)table[- ]driven', 're:(?i)test\.each', 're:(?i)(existing|related)\s+tests?\s+(first|before)', 're:(?i)(delete|remove)\s+(obsolete|dead|stale)\s+tests?', 're:パラメータ化', 're:テーブル駆動', 're:既存のテストを(先に)?探', 're:(不要|古い|廃止した)[^\n]{0,20}テストを(消|削除)']
+
+[[expect]]
+id = "test-dup-check"
+stage = "enforce"
+concern = "testing"
+what = "テストのコードの重複を検査している（jscpd などをテストのフォルダにもかけている）"
+text = ['re:jscpd[^\n]{0,80}(tests?|spec|__tests__)/', 're:(tests?|spec)/[^\n]{0,80}jscpd', 'no-identical-title']
