@@ -7,7 +7,7 @@ from pathlib import Path
 TEMPLATE = Path(__file__).resolve().parents[2] / "assets" / "report-template.md"
 # 並びは references/20-concerns/00-index.md の分類の順（基盤 → 設計 → 品質 → 運用）
 CONCERN_LABEL = {
-    "harness-core": "基盤：規則台帳・完了の定義",
+    "harness-core": "基盤：規則台帳・完了の定義", "claude-code-config": "基盤：Claude Code の設定",
     "tech-stack": "設計：使用技術・バージョン", "structure": "設計：フォルダ構成・命名",
     "architecture": "設計：層の依存・モジュール境界", "system-spec": "設計：システム仕様",
     "code-quality": "品質：コーディング規約・静的解析", "testing": "品質：テスト方針",
@@ -49,14 +49,17 @@ def _summary(r: dict, max_list: int) -> str:
     lines = []
     al = d["always_loaded"]
     lines.append(f"- 常に読み込まれる文書：{len(al['files'])} 件・合計 {al['total_lines']} 行（予算 {al['budget']} 行）")
-    lines.append(f"- AGENTS.md を CLAUDE.md から読み込んでいるか：{'はい' if d['agents_md_imported'] else 'いいえ'}")
+    if d.get("agents_md_direct"):
+        lines.append("- CLAUDE.md が無く、AGENTS.md が直接読み込まれる（Claude Code v2.1.277 以降の既定。古い CLI では読まれない）")
+    else:
+        lines.append(f"- AGENTS.md を CLAUDE.md から読み込んでいるか：{'はい' if d['agents_md_imported'] else 'いいえ'}")
     over = [b for b in d["budgets"] if b.get("level") != "near"]
     near = [b for b in d["budgets"] if b.get("level") == "near"]
     lines.append(f"- 行数の目安を超えた文書：{len(over)} 件・目安の 2 割以内の超過 {len(near)} 件")
     ao = d.get("agents_md_not_loaded_by_claude", [])
     if ao:
         lines.append(f"- Claude Code が読み込まない AGENTS.md：{len(ao)} 件 {ao[:max_list]}"
-                     "（CLAUDE.md が無いか、`@AGENTS.md` で読み込んでいない）")
+                     "（同じフォルダか祖先に CLAUDE.md があり、`@AGENTS.md` で読み込んでいない）")
     hs = d["hops_summary"]
     lines.append(f"- 規則の本文：{hs['rule_docs_total']} 件。どこからも読まれない {len(hs['rule_docs_unreachable'])} 件・"
                  f"リンクを {hs['max_hops_budget']} 回より多くたどる {len(hs['rule_docs_far'])} 件")

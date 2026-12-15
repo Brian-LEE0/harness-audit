@@ -15,6 +15,23 @@
 - Birgitta Böckeler — Harness engineering（ガイドとセンサー、速い検査と遅い検査）：https://martinfowler.com/articles/harness-engineering.html
 - Anthropic — Effective harnesses for long-running agents：https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
 - AGENTS.md：https://agents.md/
+- Claude Code — Settings の全キー（`permissions.denyInsteadOfPrompting`・`blockReadsOutsideWorkingDirectories` など）：https://code.claude.com/docs/en/settings-reference
+- Claude Code — Managed settings：https://code.claude.com/docs/en/managed-settings
+- Claude Code — MCP：https://code.claude.com/docs/en/mcp
+- Claude Code — Plugins：https://code.claude.com/docs/en/plugins/overview
+- Claude Code — Output styles：https://code.claude.com/docs/en/output-styles
+- Claude Code — Sandboxing：https://code.claude.com/docs/en/sandboxing
+
+## コメント
+
+- Google — What to look for in a code review（Comments）：https://google.github.io/eng-practices/review/reviewer/looking-for.html
+- Google C++ Style Guide（Comments・TODO Comments）：https://google.github.io/styleguide/cppguide.html#Comments
+- Google Python Style Guide（3.8.5 Block and Inline Comments・3.12 TODO Comments）：https://google.github.io/styleguide/pyguide.html#385-block-and-inline-comments
+- PEP 8（Comments）：https://peps.python.org/pep-0008/#comments
+- Linux kernel coding style（8) Commenting）：https://www.kernel.org/doc/html/latest/process/coding-style.html#commenting
+- Go Code Review Comments（Comment Sentences・Doc Comments）：https://go.dev/wiki/CodeReviewComments
+- Robert C. Martin『Clean Code』4 章 Comments（Journal Comments・Attributions and Bylines・Commented-Out Code）。要約：https://www.informit.com/articles/article.aspx?p=1323427
+- ruff — ERA001 commented-out-code：https://docs.astral.sh/ruff/rules/commented-out-code/ ・ TD003 missing-todo-link：https://docs.astral.sh/ruff/rules/missing-todo-link/
 
 ## アーキテクチャと設計判断
 

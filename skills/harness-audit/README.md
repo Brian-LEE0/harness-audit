@@ -18,7 +18,7 @@ harness-audit/
 ├── references/
 │   ├── 00-concepts/             評価の考え方（点の付け方・6 属性・5 段階・Claude Code の読み込み）
 │   ├── 10-modes/                モードごとの手順（quick・spec・probe・task）
-│   ├── 20-concerns/             関心事ごとの判定基準と判定例。基盤・設計・品質・運用の 4 分類 11 関心事と、重なりの境界は 00-index.md
+│   ├── 20-concerns/             関心事ごとの判定基準と判定例。基盤・設計・品質・運用の 4 分類 12 関心事と、重なりの境界は 00-index.md
 │   ├── 30-stacks/               スタックごとの判断のメモ（Terraform・バックエンド・フロントエンド・SQL）
 │   ├── 40-build/                作り方（目的の判定・ゴールデンパス・システムの仕様）
 │   └── 90-sources.md            出典

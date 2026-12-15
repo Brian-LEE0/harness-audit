@@ -71,9 +71,14 @@ def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
     budgets = cfg["budgets"]
     out: dict = {}
 
-    # 常に読み込まれるもの：ルートの CLAUDE.md とその @import（再帰）、paths の無い rules
+    # 常に読み込まれるもの：ルートの CLAUDE.md とその @import（再帰）、paths の無い rules。
+    # v2.1.277 以降の既定では、ルートに CLAUDE.md・.claude/CLAUDE.md・CLAUDE.local.md が無いときに限り AGENTS.md を直接読む
     always, import_rows = [], []
-    roots = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md") if f in repo.fileset]
+    roots = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md") if f in repo.fileset]
+    out["agents_md_direct"] = False
+    if not roots:
+        roots = [f for f in ("AGENTS.md", ".claude/AGENTS.md") if f in repo.fileset]
+        out["agents_md_direct"] = bool(roots)
     queue = deque((f, 0) for f in roots)
     seen = set(roots)
     while queue:
@@ -164,17 +169,23 @@ def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
             over.append({"path": s["path"], "lines": s["lines"], "budget": budgets["skill_md_lines"]})
     out["budgets"] = over
 
-    # AGENTS.md だけのリポジトリ・入れ子の AGENTS.md。Claude Code は AGENTS.md を自動では読まない
+    # 既定（claude-md-or-agents-md）では、同じフォルダか祖先に CLAUDE.md があると AGENTS.md は読まれない。
+    # @AGENTS.md で読み込んでいない AGENTS.md だけを挙げる。CLAUDE.md の無いフォルダの AGENTS.md は直接読まれる（v2.1.277 以降）
     files = set(repo.files)
+    claude_names = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
     agents_only = []
     for f in sorted(files):
         if f == "AGENTS.md" or f.endswith("/AGENTS.md"):
             d = f[: -len("AGENTS.md")]
-            sib = d + "CLAUDE.md"
-            if sib not in files:
-                agents_only.append(f)
-            elif "AGENTS.md" not in (text_of(repo, sib) or ""):
-                agents_only.append(f + "（隣の CLAUDE.md が読み込んでいない）")
+            if d.endswith(".claude/"):
+                d = d[: -len(".claude/")]
+            parts = d.rstrip("/").split("/") if d else []
+            anc = ["/".join(parts[:i]) + "/" if i else "" for i in range(len(parts) + 1)]
+            claude_here = [a + n for a in anc for n in claude_names if a + n in files]
+            if not claude_here:
+                continue
+            if not any("AGENTS.md" in (text_of(repo, c) or "") for c in claude_here):
+                agents_only.append(f + f"（{claude_here[-1]} があるので直接は読まれず、@AGENTS.md も無い）")
     out["agents_md_not_loaded_by_claude"] = agents_only
 
     # リンク切れ（ハーネスの文書から）

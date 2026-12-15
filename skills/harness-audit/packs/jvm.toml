@@ -66,3 +66,10 @@ stage = "enforce"
 concern = "code-quality"
 what = "複雑さ・長さ・重複を検査している（Checkstyle の CyclomaticComplexity・MethodLength、PMD の CognitiveComplexity と CPD、detekt の complexity、SonarQube）"
 text = ['CyclomaticComplexity', 'CognitiveComplexity', 'NPathComplexity', 'MethodLength', 'cpdCheck', 're:(?<![\w-])cpd(?![\w-])', 'LongMethod', 'ComplexMethod', 'sonarqube', 'sonar-scanner']
+
+[[expect]]
+id = "jvm-comment-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "コメントアウトしたコードと TODO を検査している（Checkstyle の TodoComment、PMD・SonarQube の規則）"
+text = ['TodoComment', 'CommentedOutCode', 're:java:S125']

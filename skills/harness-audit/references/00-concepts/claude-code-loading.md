@@ -6,15 +6,18 @@
 
 | 分類 | 何が読み込まれるか | いつ |
 |---|---|---|
-| 常に | ルートと祖先フォルダの CLAUDE.md、そこから `@import` した文書、`paths:` の無い `.claude/rules/*.md`、ユーザー全体の `~/.claude/CLAUDE.md` | セッション開始時 |
-| パスが合えば | 子フォルダの CLAUDE.md、`paths:` のある `.claude/rules/*.md` | そのパスのファイルを読む・書くとき |
+| 常に | ルートと祖先フォルダの CLAUDE.md、そこから `@import` した文書、`paths:` の無い `.claude/rules/*.md`、ユーザー全体の `~/.claude/CLAUDE.md`。CLAUDE.md が無ければ、代わりにルートと祖先フォルダの AGENTS.md（下の注意点） | セッション開始時 |
+| パスが合えば | 子フォルダの CLAUDE.md、`paths:` のある `.claude/rules/*.md`、CLAUDE.md の無い子フォルダの AGENTS.md | そのパスのファイルを読む・書くとき |
 | 説明だけ常に | skills と agents の `name` と `description` | 本文は呼ばれたときに読み込まれる |
 | リンクをたどれば | 上のどれかからリンクされているだけの文書（`docs/` など） | セッションが自分で開いたときだけ |
 | どこからも読まれない | どこからも参照されていない文書 | 読み込まれない |
 
 ## 注意点
 
-- AGENTS.md：Claude Code が自動で読み込むのは CLAUDE.md である。AGENTS.md をどの AI でも共通に読む文書にするなら、CLAUDE.md から `@AGENTS.md` で読み込むのが確実
+- AGENTS.md（2026-12 の公式文書）：v2.1.277 以降の Claude Code は、作業フォルダとその祖先に CLAUDE.md・`.claude/CLAUDE.md`・`CLAUDE.local.md` のどれも無いときに限り、AGENTS.md を直接読み込む（既定値 `claude-md-or-agents-md`）。どれか 1 つでもあれば、AGENTS.md は読み込まれず、CLAUDE.md から `@AGENTS.md` で読み込む必要がある。子フォルダの AGENTS.md は、そのフォルダに CLAUDE.md が無く、そのフォルダのファイルを Read したときに読み込まれる。`AGENTS.local.md`・`AGENTS.override.md`・`.agents/` の下は読み込まれない
+  - 切り替えは `/config` の Project instructions か、設定ファイルの `pluginConfigs` の `cc-plugin-agents-md@builtin`（v2.1.285 より前は `agents-md@builtin`）の `options.instructionFiles`。値は `claude-md-or-agents-md`（既定）・`claude-md-and-agents-md`（両方。各フォルダで CLAUDE.md の後に AGENTS.md）・`claude-md`・`managed-only`
+  - したがって欠陥になるのは「AGENTS.md だけがある」ことではなく、次の 3 つである。CLAUDE.md と AGENTS.md の両方があるのに `@AGENTS.md` も `claude-md-and-agents-md` も無い。チームに v2.1.277 より古い CLI が残っている。どの文書が読み込まれるかを `/memory` で確かめていない
+  - どの AI でも共通に読む文書を AGENTS.md にし、Claude Code 固有の設定を CLAUDE.md に書く構成なら、CLAUDE.md の先頭に `@AGENTS.md` を書くのが最も版に左右されない
 - `paths:` の書式：公式文書は YAML のリストで glob を書く形を示している。一方で、書式によっては読み込まれないという報告がある（GitHub issue #17204）。監査では、`/memory` で実際に読み込まれることを確かめたかを問う。確かめていなければ③は 4 点を上限にする
 - `@import`：相対パスで書き、入れ子の深さには上限がある。読み込む先のファイルが無いと何も表示されずに無視されるので、存在を必ず確かめる（`audit.py` の `delivery.imports`）
 - skills の description：セッション開始時に読み込まれるのは description だけで、本文は呼ばれてから読み込まれる。description が曖昧だと、必要な場面で呼ばれない

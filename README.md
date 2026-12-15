@@ -29,16 +29,20 @@ Each relevant area is scored 0–5 across **5 stages**:
 
 Every judgment criterion comes with pass / fail / borderline examples, so scores stay consistent without rigid rules. Cells that don't apply to the repository's purpose are marked "–" with a reason instead of being forced into a score.
 
-The areas are 11 concerns in 4 groups, and each concern belongs to exactly one group. A boundary table decides which concern scores a given rule, so the same defect is never penalized twice:
+The areas are 12 concerns in 4 groups, and each concern belongs to exactly one group. A boundary table decides which concern scores a given rule, so the same defect is never penalized twice:
 
 | Group | Concerns |
 |---|---|
-| Foundation | rule ledger and definition of done |
+| Foundation | rule ledger and definition of done; Claude Code settings (which instruction files load, settings layers, skill and subagent tool scope, MCP servers and plugins, sandbox) |
 | Design | technology choices and versions; folder layout and file naming; layer dependencies and module boundaries; system specs |
-| Quality | coding conventions and static analysis, per language, library and design pattern (complexity, duplication, dead code, baselines for existing violations); test policy; keeping specs and docs in sync with code |
+| Quality | coding conventions and static analysis, per language, library and design pattern (complexity, duplication, dead code, baselines for existing violations, comment rules); test policy; keeping specs and docs in sync with code |
 | Operations | secrets, permissions and production rollout; API limits and SLOs; availability and recovery (RTO / RPO, backups) |
 
 It scores the harness, not the code: one complex function costs no points, but having no complexity limit, or not checking it, does. Polyglot repositories get one code-quality row per language.
+
+Comment rules follow published style guides (Google, PEP 8, the Linux kernel): comments explain why, not what; change history, dates and commented-out code belong in git, the changelog or ADRs, not in the source; every TODO links to an issue. The skill checks that these rules are written down and enforced by a linter (for example ruff `ERA001` / `TD003`).
+
+`AGENTS.md` is checked against how Claude Code actually loads it: it is read directly only when no `CLAUDE.md` exists in that directory or above (Claude Code v2.1.277+, default setting). If both exist, `CLAUDE.md` must import it with `@AGENTS.md`, or the rules in `AGENTS.md` are silently skipped.
 
 On larger repositories the skill splits independent work across subagents: rows by group or stack, code quality by language, one gate check per subagent. The main session then merges the results and checks them for double counting.
 

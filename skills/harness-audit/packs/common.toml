@@ -143,6 +143,53 @@ what = "レビュー用のサブエージェントを定義している"
 files = [".claude/agents/*.md"]
 
 [[expect]]
+id = "cc-settings-shared"
+stage = "define"
+concern = "claude-code-config"
+what = "チームで共有する Claude Code の設定（.claude/settings.json）がリポジトリにある"
+files = [".claude/settings.json"]
+
+[[expect]]
+id = "cc-local-ignored"
+stage = "start"
+concern = "claude-code-config"
+what = "各自の設定（settings.local.json・CLAUDE.local.md）を .gitignore に入れている"
+search_in = [".gitignore", "**/.gitignore"]
+text = ['re:settings\.local\.json', 're:CLAUDE\.local\.md']
+
+[[expect]]
+id = "cc-min-version"
+stage = "define"
+concern = "claude-code-config"
+what = "前提とする Claude Code の版、または読み込む指示ファイルの設定（instructionFiles）が書いてある"
+search_in = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", "README.md", "CONTRIBUTING.md", ".claude/settings.json", "docs/**/*.md"]
+text = ['re:(?i)claude\s*code\s*(v|version\s*)?2\.\d+', 'instructionFiles', 'claudeMdExcludes']
+
+[[expect]]
+id = "cc-tool-scope"
+stage = "enforce"
+concern = "claude-code-config"
+what = "skills・サブエージェントが道具を絞っている（tools・disallowed-tools・disallowedTools）"
+search_in = [".claude/skills/*/SKILL.md", ".claude/agents/*.md"]
+text = ['re:(?m)^tools\s*:', 're:(?m)^disallowed-?[tT]ools\s*:']
+
+[[expect]]
+id = "cc-mcp-allowlist"
+stage = "enforce"
+concern = "claude-code-config"
+what = "MCP サーバーを名前で許可している（enabledMcpjsonServers・allowedMcpServers）"
+search_in = [".claude/settings.json", ".claude/settings.local.json"]
+text = ['enabledMcpjsonServers', 'allowedMcpServers', 'deniedMcpServers']
+
+[[expect]]
+id = "cc-sandbox"
+stage = "enforce"
+concern = "claude-code-config"
+what = "サンドボックスか、作業フォルダ外の読み書きの禁止を使っている"
+search_in = [".claude/settings.json", ".claude/settings.local.json"]
+text = ['re:"sandbox"\s*:', 'blockReadsOutsideWorkingDirectories', 'blockWritesOutsideWorkingDirectories']
+
+[[expect]]
 id = "link-check"
 stage = "enforce"
 concern = "docs-sync"

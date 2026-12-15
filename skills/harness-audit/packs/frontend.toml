@@ -126,3 +126,10 @@ stage = "enforce"
 concern = "code-quality"
 what = "フレームワーク固有の規則をプラグインで検査している（eslint-plugin-react-hooks・eslint-plugin-vue・eslint-plugin-svelte・@angular-eslint・@next/eslint-plugin-next・@tanstack/eslint-plugin-query）"
 text = ['react-hooks', 'exhaustive-deps', 'eslint-plugin-vue', 're:plugin:vue/', 'eslint-plugin-svelte', '@angular-eslint', '@next/eslint-plugin-next', 'next/core-web-vitals', '@tanstack/eslint-plugin-query']
+
+[[expect]]
+id = "fe-comment-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "コメントアウトしたコードと TODO を検査している（eslint-plugin-sonarjs の no-commented-code、eslint の no-warning-comments）"
+text = ['no-commented-code', 'no-warning-comments']

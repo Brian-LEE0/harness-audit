@@ -216,3 +216,19 @@ concern = "code-quality"
 what = "言語ごとの書き方の規則が、その言語のファイルを編集するときに読み込まれる（.claude/rules/*.md の paths: で言語の拡張子を指定、言語ごとのフォルダの CLAUDE.md）"
 search_in = [".claude/rules/**/*.md", "**/.claude/rules/**/*.md"]
 text = ['re:(?m)^\s*(paths|globs)\s*:.*\*\.(py|go|ts|tsx|js|rb|php|java|kt|cs|rs)\b', 're:(?m)^\s*-\s*["\x27]?[^\n]*\*\.(py|go|ts|tsx|js|rb|php|java|kt|cs|rs)\b']
+
+[[expect]]
+id = "be-comment-rules"
+stage = "define"
+concern = "code-quality"
+what = "コメントの書き方（理由と制約だけを書く・変更の履歴や日付を書かない・TODO に Issue を付ける）を決めている"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", "docs/**/*.md"]
+text = ['re:(?i)comments?\s+(should|must)\s+(explain|describe)\s+why', 're:(?i)(no|don.t|do not)\s+(write\s+)?(change\s*log|history)\s+(in|into)\s+comments?', 're:(?i)commented[- ]out\s+code', 're:コメント(に|は)[^\n]{0,40}(理由|なぜ|履歴|経緯|日付)', 're:コメントアウトした?コード']
+
+[[expect]]
+id = "be-comment-lint"
+stage = "enforce"
+concern = "code-quality"
+what = "コメントアウトしたコードと Issue の無い TODO を検査している（ruff の ERA・TD、golangci-lint の godox、eradicate、flake8-todos）"
+langs = ["python", "go"]
+text = ['re:(?<![\w-])ERA(001)?(?![\w-])', 're:(?<![\w-])TD00[1-7](?![\w-])', 're:"TD"', 'godox', 'eradicate', 'flake8-todos']
