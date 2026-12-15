@@ -113,3 +113,7 @@ skills/harness-audit/
 On 6 tasks (4 audits, 2 builds) run with and without the skill and graded by 3 grader agents, the pass rate was 92% with the skill and 54% without. On content-only checks the gap was 25 points. Runs took 64% more time and 43% more tokens. Each condition was run once, so variance has not been measured yet.
 
 Generality was checked on 10 public repositories (Go, Java, .NET, Rust, TypeScript, dbt, Terraform, Helm, docs-only). Stack misdetections went from 8 to 0.
+
+## License
+
+[MIT](LICENSE)
