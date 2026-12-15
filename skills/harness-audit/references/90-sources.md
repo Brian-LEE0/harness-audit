@@ -75,3 +75,29 @@
 - ISO/IEC 25010（製品品質モデル）：https://iso25000.com/index.php/en/iso-25000-standards/iso-25010
 - k6 — Thresholds：https://grafana.com/docs/k6/latest/using-k6/thresholds/
 - Spectral — Custom rulesets：https://github.com/stoplightio/spectral/blob/develop/docs/guides/4-custom-rulesets.md
+
+## 変更の仕様・コミット・PR
+
+2026-12 に各ページを開いて確かめた。道具の版とコマンドの名前は変わりやすいので、使う前に最新の版を確かめる。
+
+- OpenSpec（2.x、`docs/concepts.md`・`docs/cli.md`・`docs/writing-specs.md`）：https://github.com/Fission-AI/OpenSpec
+- OpenSpec — 2.x への移行：https://openspec.dev/docs/upgrade-to-2
+- GitHub Spec Kit（1.5、`templates/spec-template.md`・`docs/integrations/claude.md`）：https://github.com/github/spec-kit
+- Kiro — Specs：https://kiro.dev/docs/specs/
+- Kiro — Steering：https://kiro.dev/docs/steering/
+- Alistair Mavin — EARS（要件の 5 つの型）：https://alistairmavin.com/ears/
+- Birgitta Böckeler — Understanding Spec-Driven-Development（過剰な仕様・レビューの負担・仕様に従わない AI）：https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html
+- Thoughtworks Technology Radar — Spec-driven development：https://www.thoughtworks.com/radar/techniques/spec-driven-development
+- Conventional Commits 1.0.0：https://www.conventionalcommits.org/en/v1.0.0/
+- commitlint — Local setup・CI setup：https://commitlint.js.org/guides/local-setup.html ・ https://commitlint.js.org/guides/ci-setup.html
+- Chris Beams — How to Write a Git Commit Message：https://cbea.ms/git-commit/
+- Git — SubmittingPatches：https://git-scm.com/docs/SubmittingPatches
+- Linux kernel — Submitting patches（Describe your changes）：https://docs.kernel.org/process/submitting-patches.html
+- Git — git-interpret-trailers：https://git-scm.com/docs/git-interpret-trailers
+- GitHub — Creating a commit with multiple authors：https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors
+- GitHub — Creating a pull request template：https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository
+- GitLab — Description templates：https://docs.gitlab.com/user/project/description_templates/
+- amannn/action-semantic-pull-request：https://github.com/amannn/action-semantic-pull-request
+- Danger JS：https://danger.systems/js/
+- Google eng-practices — Writing good CL descriptions：https://google.github.io/eng-practices/review/developer/cl-descriptions.html
+- Google eng-practices — Small CLs：https://google.github.io/eng-practices/review/developer/small-cls.html

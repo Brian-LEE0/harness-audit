@@ -1,0 +1,15 @@
+// コミットメッセージの検査（Conventional Commits）。
+// CI の pull_request では `npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose`
+// を実行する（checkout に fetch-depth: 0 が要る）。commit-msg フックは手元の補助で、正本は CI。
+// Python のリポジトリなら、同じ規則を gitlint（.gitlint）か commitizen（cz check）で書いてもよい。
+export default {
+  extends: ["@commitlint/config-conventional"],
+  rules: {
+    // 使ってよい種類。change-policy.md の一覧と同じにする
+    "type-enum": [2, "always", ["feat", "fix", "docs", "style", "refactor", "test", "chore", "ci", "perf", "build", "revert"]],
+    // 件名の長さ。config-conventional の既定は 100。短くするなら {{72}} などに変える
+    "header-max-length": [2, "always", {{100}}],
+    // 本文と件名のあいだに空行を置く
+    "body-leading-blank": [2, "always"],
+  },
+};

@@ -29,13 +29,13 @@ Each relevant area is scored 0–5 across **5 stages**:
 
 Every judgment criterion comes with pass / fail / borderline examples, so scores stay consistent without rigid rules. Cells that don't apply to the repository's purpose are marked "–" with a reason instead of being forced into a score.
 
-The areas are 12 concerns in 4 groups, and each concern belongs to exactly one group. A boundary table decides which concern scores a given rule, so the same defect is never penalized twice:
+The areas are 13 concerns in 4 groups, and each concern belongs to exactly one group. A boundary table decides which concern scores a given rule, so the same defect is never penalized twice:
 
 | Group | Concerns |
 |---|---|
 | Foundation | rule ledger and definition of done; Claude Code settings (which instruction files load, settings layers, skill and subagent tool scope, MCP servers and plugins, sandbox) |
 | Design | technology choices and versions; folder layout and file naming; layer dependencies and module boundaries; system specs |
-| Quality | coding conventions and static analysis, per language, library and design pattern (complexity, duplication, dead code, baselines for existing violations, comment rules); test policy; keeping specs and docs in sync with code |
+| Quality | coding conventions and static analysis, per language, library and design pattern (complexity, duplication, dead code, baselines for existing violations, comment rules); test policy; keeping specs and docs in sync with code; the change workflow (where and in what form each change's spec is written before coding, and how it is merged back into the living spec, following the common shape of OpenSpec, Spec Kit and Kiro; commit message and PR description conventions and their CI checks) |
 | Operations | secrets, permissions and production rollout; API limits and SLOs; availability and recovery (RTO / RPO, backups) |
 
 It scores the harness, not the code: one complex function costs no points, but having no complexity limit, or not checking it, does. Polyglot repositories get one code-quality row per language.

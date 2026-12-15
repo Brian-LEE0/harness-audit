@@ -84,10 +84,10 @@ files = ["CODEOWNERS", ".github/CODEOWNERS", ".gitlab/CODEOWNERS", "docs/CODEOWN
 
 [[expect]]
 id = "pr-template"
-stage = "enforce"
-concern = "docs-sync"
-what = "PR（MR）のテンプレートに確認項目がある"
-files = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE/*", ".gitlab/merge_request_templates/*"]
+stage = "start"
+concern = "change-workflow"
+what = "PR（MR）のテンプレートがある"
+files = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE/*", "pull_request_template.md", "PULL_REQUEST_TEMPLATE.md", "docs/pull_request_template.md", "docs/PULL_REQUEST_TEMPLATE.md", ".gitlab/merge_request_templates/*"]
 
 [[expect]]
 id = "adr"
@@ -228,3 +228,49 @@ stage = "enforce"
 concern = "testing"
 what = "テストのコードの重複を検査している（jscpd などをテストのフォルダにもかけている）"
 text = ['re:jscpd[^\n]{0,80}(tests?|spec|__tests__)/', 're:(tests?|spec)/[^\n]{0,80}jscpd', 'no-identical-title']
+
+[[expect]]
+id = "change-spec-dir"
+stage = "define"
+concern = "change-workflow"
+what = "変更ごとの仕様の置き場所がある（OpenSpec・Spec Kit・Kiro、または独自の changes/ や RFC のフォルダ）"
+files = ["openspec/changes/*", "openspec/specs/*", "openspec/config.yaml", ".specify/*", ".specify/memory/constitution.md", "specs/*/spec.md", "specs/*/tasks.md", ".kiro/specs/*", "docs/changes/*", "changes/*/proposal.md", "docs/rfcs/*", "rfcs/*", "docs/proposals/*"]
+
+[[expect]]
+id = "change-spec-policy"
+stage = "define"
+concern = "change-workflow"
+what = "変更の仕様をいつ・どこに書き、完了後にどう反映するかが書いてある"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*change*.md", "docs/**/*contribut*.md", "docs/**/*workflow*.md", "openspec/config.yaml"]
+text = ['re:openspec/changes', 're:(?i)openspec\s+(archive|validate)', 're:/?openspec-(propose|apply|archive)', 're:/?speckit[.-](specify|plan|tasks)', 're:\.kiro/specs', 're:(?i)(write|create|open)\s+an?\s+(rfc|proposal|design doc)\s+(before|first|for)', 're:変更の仕様', 're:(提案|設計書|RFC)を(先に|書いてから|書く)']
+
+[[expect]]
+id = "change-spec-validate"
+stage = "enforce"
+concern = "change-workflow"
+what = "変更の仕様の形を検査している（openspec validate など）"
+text = ['re:openspec\s+validate', 're:check_change_specs?', 're:validate[_-]specs?']
+
+[[expect]]
+id = "commit-convention"
+stage = "define"
+concern = "change-workflow"
+what = "コミットメッセージや PR の本文の形（Conventional Commits、件名の書き方、トレーラー）が書いてある"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*.md", ".gitmessage", ".github/copilot-instructions.md"]
+text = ['re:(?i)conventional\s*commits', 're:conventionalcommits\.org', 're:(?i)commit\s+messages?\s+(must|should|format|style|convention)', 're:(?i)(format|style|convention)s?\s+(of|for)\s+commit\s+messages?', 're:(?i)commit\s+(subject|title|body)\b', 're:(?i)\bPR\s+(title|body|description)\b', 're:(?i)(Signed-off-by|Assisted-by|Co-authored-by)\b[^\n]{0,40}trailer', 're:(?i)trailer[^\n]{0,40}(Signed-off-by|Assisted-by|Co-authored-by)', 're:git commit -s\b', 're:コミットメッセージ(の(形式|書き方|規則)|は)', 're:PR の(本文|説明|タイトル)']
+
+[[expect]]
+id = "commit-lint"
+stage = "enforce"
+concern = "change-workflow"
+what = "コミットメッセージを検査している（commitlint・gitlint・commitizen）"
+files = ["commitlint.config.*", ".commitlintrc", ".commitlintrc.*", ".gitlint", ".cz.toml", ".cz.json", ".czrc", ".husky/commit-msg"]
+text = ['re:\bcommitlint\b', 're:\bgitlint\b', 're:(?i)\bcz\s+check\b', 're:\[tool\.commitizen\]', 're:conventional-pre-commit', 're:commit-msg']
+
+[[expect]]
+id = "pr-title-lint"
+stage = "enforce"
+concern = "change-workflow"
+what = "PR のタイトルや本文・大きさを CI で検査している（semantic-pull-request・Danger など）"
+files = ["dangerfile.*", "Dangerfile"]
+text = ['re:action-semantic-pull-request', 're:semantic-pull-request', 're:\bdanger\s+ci\b', 're:pr-size', 're:pull_request\.body', 're:github\.event\.pull_request\.title']
