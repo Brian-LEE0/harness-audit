@@ -1,0 +1,74 @@
+# ノートブック・機械学習（Jupyter・MLflow・DVC など）のパック。書式は packs/README.md を参照。
+
+[pack]
+id = "notebooks-ml"
+name = "ノートブック・機械学習"
+langs = ["notebook"]
+# ノートブックと実験管理・データの版の管理の設定が、合わせて 3 つ以上あるときに検出する（文書に添えた 1〜2 本のノートブックでは検出しない）。
+detect = ["**/*.ipynb", "dvc.yaml", "**/dvc.yaml", ".dvc/config", "{,*/}MLproject", "{,*/}params.yaml"]
+detect_min = 3
+
+[[expect]]
+id = "nb-strip"
+stage = "enforce"
+concern = "structure"
+what = "ノートブックの出力をコミット前に消している（nbstripout・jupytext のペア）"
+files = ["jupytext.toml", ".jupytext.toml"]
+text = ['nbstripout', 'jupytext', 'nb-clean']
+
+[[expect]]
+id = "nb-lint"
+stage = "enforce"
+concern = "structure"
+what = "ノートブックにもリンターと型検査をかけている（nbqa・ruff の ipynb 対応）"
+text = ['nbqa', 're:ruff[^\n]*\.ipynb', 'extend-include\s*=\s*\[[^\]]*ipynb']
+
+[[expect]]
+id = "nb-exec-test"
+stage = "enforce"
+concern = "testing"
+what = "ノートブックを CI で上から実行して、壊れていないか確かめている（nbmake・papermill・nbval）"
+text = ['nbmake', 'papermill', 'nbval', 'jupyter\s+(nbconvert|execute)[^\n]*--execute']
+
+[[expect]]
+id = "ml-tracking"
+stage = "measure"
+concern = "testing"
+what = "実験のパラメータと結果を記録している（MLflow・Weights & Biases・DVC の metrics）"
+purposes = ["ml"]
+scope = "code"
+text = ['mlflow', 'wandb', 'dvc\s+(exp|metrics)', 'neptune\.init', 'comet_ml', 'clearml']
+
+[[expect]]
+id = "ml-data-version"
+stage = "define"
+concern = "tech-stack"
+what = "学習データとモデルの版を管理している（DVC・LakeFS・モデルの登録先）"
+purposes = ["ml"]
+files = ["dvc.yaml", "**/dvc.yaml", "dvc.lock", ".dvc/config", "**/*.dvc"]
+text = ['register_model', 'lakefs', 'model[_ ]registry']
+
+[[expect]]
+id = "ml-repro"
+stage = "define"
+concern = "testing"
+what = "乱数の種と環境を固定し、同じ結果を再現できるようにしている"
+purposes = ["ml"]
+scope = "code"
+text = ['seed_everything', 'set_seed', 'random_state\s*=', 'manual_seed', 'np\.random\.seed', 'PYTHONHASHSEED']
+
+[[expect]]
+id = "ml-model-card"
+stage = "define"
+concern = "system-spec"
+what = "モデルカード（用途・学習データ・評価指標・制約・公開の条件）を書いている"
+purposes = ["ml"]
+scope = "docs"
+files = ["**/MODEL_CARD.md", "**/model_card.md", "**/model-card.md", "**/ModelCard.md"]
+text = ['model card', 'モデルカード', 'intended use', 'evaluation data', '評価指標']
+
+[[probe]]
+id = "ml-reproduce"
+concern = "testing"
+question = "このリポジトリで、記録されている最新のモデルの評価結果を再現するには、どのデータの版で、どのコマンドを実行しますか。結果はどこに記録されますか。"
+answer_hint = "データの版（DVC のタグなど）・実行コマンド・記録先（MLflow など）。無ければ「再現の手順が無い」が正答"

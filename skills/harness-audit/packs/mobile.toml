@@ -1,0 +1,71 @@
+# モバイルアプリ（Expo・React Native・Flutter・ネイティブの Android・iOS）のパック。書式は packs/README.md を参照。
+# 画面の部品の検査（ESLint・型検査）は frontend.toml、Kotlin の静的解析は jvm.toml にある。
+
+[pack]
+id = "mobile"
+name = "モバイル"
+langs = ["swift", "dart", "kotlin"]
+detect = [
+  "{,*/,*/*/}app.json", "{,*/,*/*/}app.config.{js,ts}", "{,*/,*/*/}eas.json",
+  "{,*/,*/*/}android/build.gradle", "{,*/,*/*/}android/build.gradle.kts", "{,*/,*/*/}android/app/build.gradle*",
+  "{,*/,*/*/}ios/Podfile", "**/*.xcodeproj/project.pbxproj", "{,*/,*/*/}pubspec.yaml", "Package.swift",
+]
+# app.json は Expo 以外（Heroku など）でも使うので、それだけでは検出しない。
+detect_min = 2
+
+[[expect]]
+id = "mob-lint"
+stage = "enforce"
+concern = "structure"
+what = "プラットフォームの標準のリンター（flutter analyze・SwiftLint・Android Lint・expo doctor）を CI で実行している"
+purposes = ["mobile"]
+files = ["analysis_options.yaml", ".swiftlint.yml", "**/lint.xml"]
+text = ['flutter\s+analyze', 'dart\s+analyze', 'swiftlint', 'swiftformat', 'lintDebug', 'lintRelease', 'expo\s+doctor', 'expo-doctor']
+
+[[expect]]
+id = "mob-e2e"
+stage = "enforce"
+concern = "testing"
+what = "実機かシミュレーターで E2E テスト（Detox・Maestro・Appium・integration_test・XCUITest・Espresso）を実行している"
+purposes = ["mobile"]
+files = [".detoxrc.*", "**/.maestro/*.yaml", "**/maestro/*.yaml", "**/integration_test/*_test.dart", "**/*UITests/*.swift"]
+text = ['detox', 'maestro\s+test', 'appium', 'integration_test', 'XCUITest', 'espresso', 'connectedAndroidTest']
+
+[[expect]]
+id = "mob-release"
+stage = "start"
+concern = "security-ops"
+what = "ビルドと配布を道具で 1 つのコマンドにまとめている（fastlane・EAS Build・Codemagic）"
+purposes = ["mobile"]
+files = ["fastlane/Fastfile", "**/fastlane/Fastfile", "codemagic.yaml", "eas.json", "**/eas.json"]
+text = ['fastlane', 'eas\s+(build|submit|update)']
+
+[[expect]]
+id = "mob-signing-guard"
+stage = "enforce"
+concern = "security-ops"
+what = "署名の鍵・証明書をリポジトリに置かず、ストアへの提出を permissions.deny で拒否している"
+purposes = ["mobile"]
+text = ['re:Bash\((fastlane[^)]*(release|deliver|supply|upload)|eas submit|eas update[^)]*production)', 're:(?m)^\s*match\s*\(', 'MATCH_PASSWORD', 'keystore\.properties']
+
+[[expect]]
+id = "mob-version"
+stage = "enforce"
+concern = "tech-stack"
+what = "SDK・ツールの版（Flutter・Xcode・Node・JDK）を固定している"
+purposes = ["mobile"]
+files = [".fvmrc", ".fvm/fvm_config.json", ".xcode-version", ".nvmrc", ".java-version", ".tool-versions", "Podfile.lock", "**/Podfile.lock", "pubspec.lock", "**/pubspec.lock"]
+
+[[expect]]
+id = "mob-perf"
+stage = "measure"
+concern = "api-slo"
+what = "起動時間・クラッシュ率・アプリのサイズなどの目標と計測（Crashlytics・Sentry・Firebase Performance）がある"
+purposes = ["mobile"]
+text = ['crashlytics', 'sentry', 'firebase-perf', 'firebase_performance', 'app\s*size', 'cold\s*start']
+
+[[probe]]
+id = "mob-new-screen"
+concern = "structure"
+question = "このアプリに新しい画面を追加するとき、どのフォルダに置き、画面の遷移をどこに登録し、どのテスト（単体・E2E）を書きますか。"
+answer_hint = "画面の置き場所・遷移の登録先・テストの種類"

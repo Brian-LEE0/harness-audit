@@ -1,0 +1,59 @@
+# harness-audit：フォルダの案内（人向け）
+
+Claude Code が読むのは `SKILL.md`。このファイルは、人がスキルの中身を把握し、直すときのための案内である。
+
+## 何をするスキルか
+
+1. **監査**：リポジトリのハーネス（AGENTS.md・CLAUDE.md・rules・skills・権限・ゲート・CI・仕様）が、まっさらなセッションでも同じ品質を出せる構造かを、5 段（①定義 ②起点 ③伝達 ④強制 ⑤計測）× 明確さの 6 属性で採点する
+2. **作成（build）**：ハーネスが無いリポジトリで、目的を判定し、それに合うハーネスとシステムの仕様をテンプレートから作る
+
+表・数値・判定例は目安である。リポジトリの事情に合わせて判断を変えてよく、そのときは理由を書く。
+
+## フォルダ構成
+
+```
+harness-audit/
+├── SKILL.md                     Claude が最初に読む手順
+├── README.md                    このファイル
+├── references/
+│   ├── 00-concepts/             評価の考え方（点の付け方・6 属性・5 段・Claude Code の読み込み）
+│   ├── 10-modes/                モードごとの手順（quick・spec・probe・task）
+│   ├── 20-concerns/             関心事ごとの判定基準と判定例（テスト・構成・API と SLO・仕様 など）
+│   ├── 30-stacks/               スタックごとの判断のメモ（Terraform・バックエンド・フロントエンド・SQL）
+│   ├── 40-build/                作り方（目的の判定・ゴールデンパス・システムの仕様）
+│   └── 90-sources.md            出典
+├── packs/*.toml                 スタックごとに期待する仕組みの一覧（スクリプトが検索する正本）
+├── assets/
+│   ├── golden-path/             作るときのテンプレート（AGENTS.md・Taskfile・rules・仕様・SLO・テスト方針 など）
+│   │   └── specs/               システムの仕様のテンプレート（全体・バックエンド・フロントエンド・データ・基盤）
+│   ├── lexicon/                 曖昧な言葉の一覧（日本語・英語・韓国語）
+│   ├── report-template.md       報告の形
+│   └── harness-audit.example.toml  対象リポジトリに置く設定の例
+└── scripts/
+    ├── audit.py                 quick の静的な検査（対象を書き換えない）
+    ├── probe_run.py             まっさらなセッションに質問して答えを集める（claude -p を使う。費用がかかる）
+    ├── task_run.py              対象のコピーで課題を解かせ、ゲートの結果を集める（費用がかかる）
+    └── lib/                     上の 3 つが使う部品
+```
+
+## よく直す場所
+
+| 直したいこと | 直すファイル |
+|---|---|
+| スタックの検出や、期待する仕組みを増やす | `packs/*.toml`（書き方は `packs/README.md`） |
+| 判定の基準や判定例を変える | `references/20-concerns/` の該当ファイル |
+| 目的ごとに作るものを変える | `references/40-build/purpose-profiles.md` |
+| テンプレートを変える | `assets/golden-path/` |
+| 既定の予算（行数など） | `scripts/lib/config.py` の `DEFAULTS`。対象ごとに変えるなら、対象の `harness-audit.toml` |
+
+## 実行例
+
+```powershell
+python "$HOME\.claude\skills\harness-audit\scripts\audit.py" quick "C:\path\to\repo" --out "$env:TEMP\ha-out"
+```
+
+```powershell
+python "$HOME\.claude\skills\harness-audit\scripts\probe_run.py" "C:\path\to\repo" --probes "$env:TEMP\probes.toml" --out "$env:TEMP\ha-probe" --ablate --dry-run
+```
+
+`--dry-run` で回数と費用の上限を確かめてから、外して実行する。

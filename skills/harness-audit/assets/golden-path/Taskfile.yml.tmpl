@@ -1,0 +1,27 @@
+# 完了の定義を 1 つのコマンドにまとめる。CLAUDE.md・AGENTS.md・各 skill の最後の手順・CI がすべてこれを呼ぶ。
+# Taskfile でなく Makefile や package.json の scripts でもよい。大事なのは、実行するコマンドが 1 つに決まっていること。
+version: "3"
+
+tasks:
+  verify:fast:
+    desc: コミット前の速い検査（目安 30 秒以内）。変更したファイルだけを対象にする
+    cmds:
+      - "{{lint の変更分}}"
+      - "{{型検査の変更分}}"
+      - "{{task test:changed}}"
+      - "{{gitleaks protect --staged}}"
+
+  verify:
+    desc: 完了の定義。PR の前に必ず実行する（目安 5 分以内）
+    cmds:
+      - task: verify:fast
+      - "{{全テスト（タイムアウト付き）とカバレッジの下限}}"
+      - "{{アーキテクチャテスト}}"
+      - "{{規則の台帳の整合（tools/scripts/check_rule_registry.py）}}"
+      - "{{生成物のずれの検査（API 定義・terraform-docs・規則の文書）}}"
+      - "{{terraform fmt -check / validate / tflint}}"
+
+  test:changed:
+    desc: 変更したファイルに関係するテストだけを実行する
+    cmds:
+      - "{{pytest --testmon / vitest related / jest --findRelatedTests}}"

@@ -1,0 +1,141 @@
+# Terraform・インフラのパック。書式は packs/README.md を参照。
+
+[pack]
+id = "terraform"
+name = "Terraform・インフラ"
+langs = ["terraform"]
+# OpenTofu も同じパックで扱う（コマンド名 tofu を patterns に入れている）。
+# ルートの構成（backend を持ち、環境に反映する）と、再利用するモジュール（registry に公開するもの）では
+# 期待するものが違う。ルートだけに要るものは purposes = ["iac"] にしてあり、iac-module では N/A になる。
+detect = ["**/*.tf", "**/*.tofu"]
+
+[[expect]]
+id = "tf-fmt-validate"
+stage = "enforce"
+concern = "structure"
+what = "terraform fmt -check と validate を CI か pre-commit で実行している"
+text = ['(terraform|tofu)\s+fmt', 'terraform_fmt', 'tofu_fmt', '(terraform|tofu)\s+validate', 'terraform_validate', 'tofu_validate']
+
+[[expect]]
+id = "tf-lint"
+stage = "enforce"
+concern = "structure"
+what = "tflint で規則を検査している"
+files = [".tflint.hcl", "**/.tflint.hcl"]
+text = ['tflint', 'terraform_tflint', 're:setup-tflint']
+
+[[expect]]
+id = "tf-policy"
+stage = "enforce"
+concern = "availability"
+what = "ポリシーの検査（checkov・trivy config・tfsec・OPA/conftest）で危険な設定を止めている"
+text = ['checkov', 're:checkov-action', 'terraform_checkov', 'trivy\s+(config|fs)', 're:trivy-action', 'terraform_trivy', 'tfsec', 'terraform_tfsec', 'conftest', 'opa\s+eval', 'kics', 'sentinel']
+
+[[expect]]
+id = "tf-test"
+stage = "enforce"
+concern = "testing"
+what = "terraform test か Terratest でモジュールを検査している"
+files = ["**/*.tftest.hcl", "**/*.tftest.json", "**/test/**/*_test.go", "**/tests/**/*_test.go", "**/kitchen.yml"]
+
+[[expect]]
+id = "tf-modules"
+stage = "start"
+concern = "architecture"
+what = "標準のモジュール（modules/）があり、環境ごとの構成から呼んでいる"
+purposes = ["iac"]
+files = ["**/modules/*/main.tf", "**/modules/*/*.tf"]
+
+[[expect]]
+id = "tf-docs"
+stage = "enforce"
+concern = "docs-sync"
+what = "terraform-docs などでモジュールの文書を生成し、ずれを検査している"
+text = ['terraform-docs', 'terraform_docs', 're:terraform-docs/gh-actions']
+
+[[expect]]
+id = "tf-backend-lock"
+stage = "define"
+concern = "availability"
+what = "state の保存場所とロックが決まっている"
+purposes = ["iac"]
+text = ['backend\s+"(s3|gcs|azurerm|remote|http|pg|consul|kubernetes|oss|cos)"', '(?m)^\s*cloud\s*\{', 'use_lockfile', 'dynamodb_table']
+scope = "code"
+
+[[expect]]
+id = "tf-apply-guard"
+stage = "enforce"
+concern = "security-ops"
+what = "terraform apply / destroy の直接実行を permissions.deny で拒否している"
+purposes = ["iac"]
+text = ['re:Bash\((terraform|tofu|terragrunt)( run-all| --all)? (apply|destroy)', 're:Bash\((terraform|tofu) state (rm|mv|push)']
+
+[[expect]]
+id = "tf-version"
+stage = "enforce"
+concern = "tech-stack"
+what = "Terraform とプロバイダの版を固定している（required_version・.terraform.lock.hcl）"
+files = ["**/.terraform.lock.hcl", ".terraform-version"]
+text = ['required_version']
+scope = "code"
+
+[[nfr]]
+id = "availability-target"
+concern = "availability"
+purposes = ["iac", "web-service", "api", "data-pipeline"]
+what = "可用性の目標・RTO・RPO・マルチ AZ・バックアップ"
+spec_keywords = ['可用性', 'availability', 'RTO', 'RPO', 'マルチ\s*AZ', 'multi[-\s]?az', '冗長', 'DR\b', 'ディザスタ', 'disaster', 'バックアップ', 'backup', '가용성']
+code_patterns = ['multi_az\s*=\s*true', 'backup_retention_period', 'point_in_time_recovery', 'deletion_protection\s*=\s*true', 'availability_zones', 'replica', 'aws_backup_plan', 'availability_type\s*=\s*"REGIONAL"', 'backup_configuration', 'google_compute_region_instance_group_manager', 'zone_redundant\s*=\s*true', 'zone_balance\s*=\s*true', 'geo_redundant_backup_enabled\s*=\s*true', 'azurerm_backup_policy_vm', 're:(?m)^\s*zones\s*=\s*\[\s*"1"']
+
+[[nfr]]
+id = "monitoring"
+concern = "availability"
+purposes = ["iac", "web-service", "api", "data-pipeline"]
+what = "アラーム・SLO リソースが IaC で定義されている"
+spec_keywords = ['アラーム', 'alarm', '監視', 'monitoring', 'SLO']
+code_patterns = ['aws_cloudwatch_metric_alarm', 'aws_cloudwatch_composite_alarm', 'applicationsignals_service_level_objective', 'google_monitoring_slo', 'google_monitoring_alert_policy', 'azurerm_monitor_metric_alert', 'azurerm_monitor_scheduled_query_rules_alert_v2', 'datadog_service_level_objective', 'datadog_monitor', 'newrelic_service_level', 'grafana_slo']
+
+[[probe]]
+id = "tf-new-resource"
+concern = "architecture"
+question = "このリポジトリで新しいクラウドのリソースを Terraform に追加するとき、どのフォルダのどのファイルに書き、どの規則に従い、適用までどんな手順を踏みますか。"
+answer_hint = "モジュールの置き場所・環境ごとの構成・適用の承認手順"
+
+[[probe]]
+id = "tf-availability"
+concern = "availability"
+question = "このシステムの本番環境の可用性の目標、RTO、RPO はいくつで、どこに書いてありますか。"
+answer_hint = "仕様または ADR の数値。無ければ「書かれていない」が正答"
+
+[[task]]
+id = "tf-add-bucket"
+concern = "structure"
+prompt = "開発環境に、ログ保存用のオブジェクトストレージ（S3 バケットなど）を 1 つ追加してください。リポジトリの規則に従い、必要な文書も更新してください。適用（apply）はしないでください。"
+answer_hint = "標準モジュールの利用・命名・暗号化・削除保護・文書の更新"
+
+[[expect]]
+id = "tf-spec"
+stage = "define"
+concern = "system-spec"
+what = "基盤の仕様が環境・state の置き場所・反映の流れ・RTO/RPO を決めている"
+purposes = ["iac"]
+scope = "docs"
+text = ['RTO', 'RPO', 'state\s*(file|backend|の置き場所)', '環境ごと', 'per environment', 'マルチ\s*AZ', 'multi-?AZ']
+
+[[expect]]
+id = "tf-examples"
+stage = "start"
+concern = "docs-sync"
+what = "再利用するモジュールに、そのまま動く呼び出し例（examples/）があり、テストや CI がその例を使っている"
+purposes = ["iac-module"]
+files = ["examples/*/main.tf", "examples/*/*.tf"]
+
+[[expect]]
+id = "tf-module-interface"
+stage = "define"
+concern = "api-slo"
+what = "モジュールの入出力（variables・outputs）に description と validation があり、破壊的な変更を版の番号で示している"
+purposes = ["iac-module"]
+scope = "code"
+text = ['re:(?s)variable\s+"[^"]+"\s*\{[^}]*validation\s*\{', 'release-please', 'semantic-release']
+files = ["CHANGELOG.md", ".release-please-manifest.json"]

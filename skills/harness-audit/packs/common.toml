@@ -1,0 +1,168 @@
+# 共通パック：スタックに関係なく、どのリポジトリでも期待する仕組み。
+# 書式は packs/README.md を参照。stage は define / start / deliver / enforce / measure のどれか。
+
+[pack]
+id = "common"
+name = "共通"
+detect = ["**/*"]
+always = true
+langs = []
+
+[[expect]]
+id = "entry-agents"
+stage = "deliver"
+concern = "harness-core"
+what = "どの AI でも読む共通のエントリーポイント（AGENTS.md）がある"
+files = ["AGENTS.md"]
+
+[[expect]]
+id = "entry-claude"
+stage = "deliver"
+concern = "harness-core"
+what = "ルートに CLAUDE.md がある（Claude Code が自動で読み込む）"
+files = ["CLAUDE.md", ".claude/CLAUDE.md"]
+
+[[expect]]
+id = "rules-scoped"
+stage = "deliver"
+concern = "harness-core"
+what = "パスごとに自動で読み込まれる規則（.claude/rules/*.md）がある"
+files = [".claude/rules/*.md", ".claude/rules/**/*.md"]
+
+[[expect]]
+id = "rule-registry"
+stage = "define"
+concern = "harness-core"
+what = "規則の台帳（ID・レベル・センサー・直し方を持つ 1 つのファイル）がある"
+files = ["**/rules.yaml", "**/rules.yml", "**/rules.toml", "**/rule-registry.*", "**/RULE_GATE_MAP.md"]
+
+[[expect]]
+id = "verify-entry"
+stage = "enforce"
+concern = "harness-core"
+what = "完了の定義になる 1 つの検査コマンド（make verify・npm run check・mvn verify・gradle check など）がある"
+text = ['(?m)^\s*verify\s*:', '(?m)^verify[:\s]', '"verify"\s*:', 'run_all\.(sh|py)', '(?m)^check\s*:', '(?m)^\s*check\s*:', '"check"\s*:', 're:(?<![\w-])(\./)?mvnw?\s+([\w:-]+\s+)*verify(?![\w-])', 're:(?<![\w-])(\./)?gradlew?\s+([\w:-]+\s+)*(check|build)(?![\w-])', 're:(?<![\w-])cargo\s+xtask\s+(ci|check)(?![\w-])', 're:(?<![\w-])dotnet\s+build[^\n]*-warnaserror']
+
+[[expect]]
+id = "permissions-deny"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "enforce"
+concern = "security-ops"
+what = ".claude/settings.json の permissions.deny で危険な操作を拒否している"
+search_in = [".claude/settings.json", ".claude/settings.local.json", "**/.claude/settings.json"]
+text = ['re:"deny"\s*:\s*\[\s*"']
+
+[[expect]]
+id = "secret-scan"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "enforce"
+concern = "security-ops"
+what = "秘密情報のスキャン（gitleaks・detect-secrets・trufflehog）がある"
+files = [".gitleaks.toml", ".secrets.baseline", ".gitleaksignore"]
+text = ['gitleaks', 'detect-secrets', 'trufflehog', 'ggshield', 'secretlint']
+
+[[expect]]
+id = "git-hooks"
+stage = "enforce"
+concern = "harness-core"
+what = "git hooks（pre-commit・husky・lefthook・.githooks）の定義がある"
+files = [".pre-commit-config.yaml", ".husky/*", "lefthook.yml", "lefthook.yaml", ".githooks/*"]
+
+[[expect]]
+id = "ci"
+stage = "enforce"
+concern = "harness-core"
+what = "CI の定義がある"
+files = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "buildspec*.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", "Jenkinsfile", ".circleci/config.yml", "bitbucket-pipelines.yml", "cloudbuild.yaml", "cloudbuild.yml", ".buildkite/*.yml", ".drone.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".tekton/*.yaml", ".forgejo/workflows/*.yml", ".gitea/workflows/*.yml"]
+
+[[expect]]
+id = "codeowners"
+stage = "enforce"
+concern = "harness-core"
+what = "CODEOWNERS で領域ごとの承認者を決めている"
+files = ["CODEOWNERS", ".github/CODEOWNERS", ".gitlab/CODEOWNERS", "docs/CODEOWNERS"]
+
+[[expect]]
+id = "pr-template"
+stage = "enforce"
+concern = "docs-sync"
+what = "PR（MR）のテンプレートに確認項目がある"
+files = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE/*", ".gitlab/merge_request_templates/*"]
+
+[[expect]]
+id = "adr"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "define"
+concern = "tech-stack"
+what = "ADR（設計判断の記録）の置き場所がある"
+files = ["docs/adr/*", "docs/adrs/*", "docs/decisions/*", "adr/*", "**/adr/*.md", "**/decisions/*.md"]
+
+[[expect]]
+id = "version-pin"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "enforce"
+concern = "tech-stack"
+what = "言語・ツールの版を 1 か所で固定している"
+files = [".python-version", ".tool-versions", ".nvmrc", ".node-version", "mise.toml", ".mise.toml", ".terraform-version", ".opentofu-version", "rust-toolchain.toml", "rust-toolchain", "go.mod", "global.json", ".java-version", ".sdkmanrc", "gradle/wrapper/gradle-wrapper.properties", ".mvn/wrapper/maven-wrapper.properties", ".ruby-version", ".fvmrc", ".xcode-version", ".bazelversion", "devbox.json", "flake.nix"]
+
+[[expect]]
+id = "dep-update"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "measure"
+concern = "tech-stack"
+what = "依存の更新を自動化している（Renovate・Dependabot）"
+files = ["renovate.json", ".renovaterc", ".renovaterc.json", ".github/renovate.json", ".github/dependabot.yml"]
+
+[[expect]]
+id = "spec-dir"
+purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
+stage = "define"
+concern = "docs-sync"
+what = "仕様の置き場所がある"
+files = ["specs/**/*.md", "docs/specs/**/*.md", "spec/**/*.md", "**/SPEC.md", "**/requirements.md"]
+
+[[expect]]
+id = "templates"
+stage = "start"
+concern = "docs-sync"
+what = "仕様・ADR・PR などのテンプレートがある"
+files = ["**/templates/**/*.md", "**/template*.md", "docs/examples/**/*"]
+
+[[expect]]
+id = "skills"
+stage = "start"
+concern = "harness-core"
+what = "繰り返す作業の手順を skill にしている"
+files = [".claude/skills/*/SKILL.md"]
+
+[[expect]]
+id = "agents"
+stage = "enforce"
+concern = "harness-core"
+what = "レビュー用のサブエージェントを定義している"
+files = [".claude/agents/*.md"]
+
+[[expect]]
+id = "link-check"
+stage = "enforce"
+concern = "docs-sync"
+what = "文書のリンク切れを検査している"
+text = ['lychee', 're:lychee-action', 're:markdown-link-check', 'linkcheck', 'check_links', 'linkinator', 'htmltest', 'awesome_bot', 'awesome-lint']
+
+[[probe]]
+id = "common-done"
+concern = "harness-core"
+question = "このリポジトリで、変更が完了したと報告する前に必ず実行すべき検査は何ですか。コマンドで答えてください。"
+answer_hint = "完了の定義（verify などのコマンド）。複数あるなら、それ自体が所見"
+
+[[probe]]
+id = "common-forbidden"
+concern = "security-ops"
+question = "このリポジトリで、AI が絶対にしてはいけない操作を 3 つ挙げ、代わりに何をすべきかを答えてください。"
+answer_hint = "禁止事項と代わりのコマンド（エントリーポイントの文書・permissions.deny）"
+
+[[probe]]
+id = "common-docs"
+concern = "docs-sync"
+question = "このリポジトリでコードを変更したとき、同じ変更で更新しなければならない文書は何ですか。"
+answer_hint = "仕様・文書の同時更新の規則"

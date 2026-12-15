@@ -1,0 +1,59 @@
+# .NET（C#・F#）のパック。書式は packs/README.md を参照。
+# 層の検査・API の契約・仕様など言語に関係しないものは backend.toml にある。
+
+[pack]
+id = "dotnet"
+name = ".NET"
+langs = ["csharp"]
+detect = ["{,*/}*.sln", "{,*/}*.slnx", "{,*/,*/*/,*/*/*/}*.csproj", "{,*/,*/*/,*/*/*/}*.fsproj", "global.json"]
+
+[[expect]]
+id = "dn-format"
+stage = "enforce"
+concern = "structure"
+what = "dotnet format --verify-no-changes（か CSharpier の check）を CI で実行している"
+files = [".csharpierrc", ".csharpierrc.json"]
+text = ['dotnet\s+format[^\n]*--verify-no-changes', 'csharpier\s+(check|--check)']
+
+[[expect]]
+id = "dn-analyzers"
+stage = "enforce"
+concern = "structure"
+what = "アナライザー（AnalysisLevel・EnforceCodeStyleInBuild・StyleCop・SonarAnalyzer）を有効にし、警告をエラーにしている（TreatWarningsAsErrors）"
+files = ["Directory.Build.props", "**/Directory.Build.props", "stylecop.json", "**/stylecop.json"]
+text = ['TreatWarningsAsErrors', 'EnforceCodeStyleInBuild', 'AnalysisLevel', 'AnalysisMode', 'StyleCop\.Analyzers', 'SonarAnalyzer\.CSharp', 're:-warnaserror']
+
+[[expect]]
+id = "dn-central-packages"
+stage = "enforce"
+concern = "tech-stack"
+what = "パッケージの版を 1 か所で管理し（Directory.Packages.props）、ロックファイルで固定している"
+files = ["Directory.Packages.props", "**/packages.lock.json"]
+text = ['ManagePackageVersionsCentrally', 'RestorePackagesWithLockFile', '--locked-mode']
+
+[[expect]]
+id = "dn-sdk-pin"
+stage = "enforce"
+concern = "tech-stack"
+what = ".NET SDK の版を global.json で固定している"
+files = ["global.json"]
+
+[[expect]]
+id = "dn-coverage"
+stage = "measure"
+concern = "testing"
+what = "カバレッジ（coverlet）を集め、下限で失敗させている"
+text = ['coverlet', 'XPlat Code Coverage', 're:/p:Threshold=\d', 'ReportGenerator']
+
+[[expect]]
+id = "dn-arch-test"
+stage = "enforce"
+concern = "architecture"
+what = "プロジェクト間の依存方向を NetArchTest・ArchUnitNET で検査している"
+text = ['NetArchTest', 'ArchUnitNET', 'TngTech\.ArchUnitNET']
+
+[[probe]]
+id = "dn-new-project"
+concern = "architecture"
+question = "このソリューションに新しいプロジェクト（クラスライブラリ）を追加するとき、どの層に置き、どのプロジェクトを参照してよく、どの共通の設定ファイルが自動で適用されますか。"
+answer_hint = "層ごとのプロジェクト・参照してよい方向・Directory.Build.props と Directory.Packages.props"

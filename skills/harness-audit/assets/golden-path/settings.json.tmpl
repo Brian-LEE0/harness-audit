@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash({{task}} verify*)",
+      "Bash({{task}} test*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash({{依存を追加するコマンド（例：uv add・pnpm add・cargo add・go get・dotnet add package）}} *)",
+      "Bash({{反映の前に差分を見るコマンド（例：terraform plan・helm diff・kubectl diff・databricks bundle validate）}}*)"
+    ],
+    "deny": [
+      "Bash({{取り消せない反映のコマンド（例：terraform apply・kubectl apply・helm upgrade・databricks bundle deploy・eas submit）}}*)",
+      "Bash({{削除のコマンド（例：terraform destroy・kubectl delete・helm uninstall・databricks bundle destroy）}}*)",
+      "Bash({{状態を直接書き換えるコマンド（例：terraform state rm・alembic downgrade・本番 DB への接続）}}*)",
+      "Bash(git push --force*)",
+      "Bash(git commit --no-verify*)",
+      "Read(./.env*)",
+      "Read({{秘密情報や状態のファイル（例：**/*.tfstate・**/*.keystore・**/*.p12・**/kubeconfig*）}})",
+      "Edit({{生成されたファイルの場所}}/**)"
+    ]
+  }
+}

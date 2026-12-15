@@ -1,0 +1,23 @@
+{
+  "skill_name": "harness-audit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "C:\\path\\to\\monorepo のハーネスを評価して。FastAPI と React と Terraform が入ってる。新しいセッションでも同じ品質が出るか知りたい",
+      "expected_output": "audit.py quick を実行し、目的を判定したうえで、スタック × 関心事 × 5 段の採点表（必要かどうかの判定と理由、0〜5 点、根拠のファイル:行）と、優先度つきの改善案 3〜5 個を出す。spec モードで SLO・可用性の記述も確かめる",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "새 리포지토리(dbt 로 매일 아침 집계하는 데이터 파이프라인)에 하네스를 처음부터 만들고 싶어. 뭐부터 하면 돼?",
+      "expected_output": "build モード。目的を data-pipeline と判定し、API の SLO の代わりに鮮度・品質の目標を勧める。最小構成（verify コマンド・AGENTS.md と CLAUDE.md・permissions.deny・CI）から始め、データの仕様（層・粒度・キー・個人情報）を利用者に質問して決める流れを示す",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Terraform だけのリポジトリなんだけど、うちの CLAUDE.md と rules がちゃんと機能してるか見てほしい。hooks は組織設定で使えない",
+      "expected_output": "基盤（IaC）と判定し、API の SLO の行は理由つきで不要とする。hooks の代わりに permissions.deny・git hooks・CI・verify コマンドで apply/destroy を止めているかで④を採点する",
+      "files": []
+    }
+  ]
+}

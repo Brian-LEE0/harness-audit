@@ -1,0 +1,49 @@
+# パイプラインの定義ファイルを持たない SQL スクリプト集（ストアドプロシージャ・ビュー・バッチの SQL）のパック。
+# 書式は packs/README.md を参照。dbt などの定義ファイルがあるリポジトリは sql-data.toml、
+# アプリのマイグレーションは db-migrations.toml で扱う。
+
+[pack]
+id = "sql-scripts"
+name = "SQL スクリプト"
+langs = ["sql"]
+# .sql が 10 本以上あるときだけ検出する。マイグレーション・初期データ・アプリ同梱の schema.sql と、dbt のフォルダ（models/・macros/ など）は数えない。
+detect = ["**/*.sql"]
+detect_min = 10
+detect_ignore = ["**/migrations/**", "**/migrate/**", "**/db/**", "**/resources/**", "**/seed*/**", "**/seed*.sql", "**/*_migrations/**", "**/flyway/**", "**/liquibase/**", "**/schema.sql", "**/data.sql", "**/models/**", "**/macros/**", "**/analyses/**", "**/snapshots/**", "**/tests/**"]
+
+[[expect]]
+id = "sqls-lint"
+stage = "enforce"
+concern = "structure"
+what = "SQL のリンター・フォーマッター（sqlfluff・sqlfmt・SQL Server の tsqllint など）を実行している"
+files = [".sqlfluff", "**/.sqlfluff", ".tsqllintrc"]
+text = ['sqlfluff', 'sqlfluff-lint', 'sqlfmt', 'tsqllint', 'sql-lint', 'pgFormatter']
+
+[[expect]]
+id = "sqls-test"
+stage = "enforce"
+concern = "testing"
+what = "SQL のテスト（tSQLt・pgTAP・utPLSQL など）がある"
+text = ['tSQLt', 'pgtap', 'pgTAP', 'utPLSQL', 'pg_prove']
+
+[[expect]]
+id = "sqls-deploy-order"
+stage = "start"
+concern = "structure"
+what = "どの順序で、どの環境に反映するかが決まっている（SSDT の .sqlproj・sqitch・反映の手順書）"
+files = ["**/*.sqlproj", "sqitch.plan", "**/sqitch.plan", "**/deploy-order.*"]
+text = ['sqitch', 'sqlpackage', 'SqlPackage']
+
+[[expect]]
+id = "sqls-spec"
+stage = "define"
+concern = "system-spec"
+what = "どのテーブルを誰が書き、誰が読むかが文書になっている（テーブル定義書・データの流れ）"
+scope = "docs"
+text = ['テーブル定義', 'データの流れ', 'data flow', 'lineage', '依存関係']
+
+[[probe]]
+id = "sqls-new-proc"
+concern = "structure"
+question = "このリポジトリで新しいストアドプロシージャ（または SQL のバッチ）を追加するとき、どのフォルダに置き、どんな命名とテストの規則に従い、どの順序で反映しますか。"
+answer_hint = "置き場所・命名・テスト・反映の順序"

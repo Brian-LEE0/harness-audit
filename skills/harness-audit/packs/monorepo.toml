@@ -1,0 +1,65 @@
+# モノレポ（Turborepo・Nx・pnpm workspace・Bazel・Lerna・go.work・Cargo workspace など）のパック。書式は packs/README.md を参照。
+# メンバーごとのスタックは、それぞれのパックが検出する。ここでは、メンバーが複数あるときに要る仕組みだけを見る。
+
+[pack]
+id = "monorepo"
+name = "モノレポ"
+langs = []
+detect = [
+  "turbo.json", "nx.json", "pnpm-workspace.yaml", "lerna.json", "rush.json",
+  "MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel", "pants.toml", "go.work", "moon.yml", ".moon/workspace.yml",
+]
+# Cargo の workspace（Cargo.toml の [workspace]）と package.json の "workspaces" は、ファイルの中身で検出する。
+detect_text = [
+  ["Cargo.toml", '(?m)^\[workspace\]'],
+  ["package.json", '"workspaces"\s*:'],
+]
+
+[[expect]]
+id = "mono-affected"
+stage = "enforce"
+concern = "testing"
+what = "CI で、変更したメンバーとそれに依存するメンバーだけを検査している（turbo --filter・nx affected・Bazel のキャッシュ）"
+text = ['nx\s+affected', 're:--filter[= ]\S*\.\.\.', '--affected', 'turbo\s+run[^\n]*--filter', 'bazel\s+(test|build)', 'target-determinator', 'pnpm\s+[^\n]*--filter', 'changed-since', 'lerna\s+run[^\n]*--since']
+
+[[expect]]
+id = "mono-cache"
+stage = "measure"
+concern = "testing"
+what = "タスクの依存関係とキャッシュ（入力・出力）を定義し、リモートキャッシュを使っている"
+files = ["turbo.json", "nx.json", ".bazelrc"]
+text = ['"dependsOn"\s*:', '"outputs"\s*:', 'remoteCache', 'remote_cache', 'nx-cloud', 'TURBO_TOKEN']
+
+[[expect]]
+id = "mono-owners"
+stage = "enforce"
+concern = "harness-core"
+what = "メンバーごとの承認者を CODEOWNERS で決めている（apps/・packages/ などのパスごとの行がある）"
+text = ['re:(?m)^/?(apps|packages|services|libs|crates|modules)/']
+
+[[expect]]
+id = "mono-entry-per-member"
+stage = "deliver"
+concern = "harness-core"
+what = "メンバーごとに AGENTS.md か CLAUDE.md（またはパスを絞った .claude/rules/）があり、そのメンバーの規則とコマンドが書かれている"
+files = ["{apps,packages,services,libs,crates,modules}/*/CLAUDE.md", "{apps,packages,services,libs,crates,modules}/*/AGENTS.md", "{apps,packages,services,libs,crates,modules}/*/.claude/rules/*.md"]
+
+[[expect]]
+id = "mono-boundaries"
+stage = "enforce"
+concern = "architecture"
+what = "メンバー間の依存の向きを検査している（@nx/enforce-module-boundaries・Bazel の visibility・dependency-cruiser・syncpack）"
+text = ['enforce-module-boundaries', 'visibility\s*=', 'dependency-cruiser', 'syncpack', 'manypkg', 'sherif']
+
+[[expect]]
+id = "mono-version-sync"
+stage = "enforce"
+concern = "tech-stack"
+what = "メンバー間で依存の版をそろえている（catalog・syncpack・version catalog・Bazel の MODULE.bazel）"
+text = ['re:(?m)^catalogs?\s*:', 'syncpack', 'workspace:\*', 're:(?m)^\[workspace\.dependencies\]']
+
+[[probe]]
+id = "mono-where"
+concern = "harness-core"
+question = "このリポジトリで、あるメンバー（パッケージ）だけを変更したとき、ローカルで何を実行すれば、そのメンバーと依存するメンバーの検査が済みますか。"
+answer_hint = "affected・filter の付いたコマンド。全メンバーの検査しか無いなら、それ自体が所見"

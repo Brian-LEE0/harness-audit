@@ -1,0 +1,35 @@
+# harness-audit の設定。対象リポジトリのルートに harness-audit.toml として置く（任意）。
+# 書かなかった項目は既定値（scripts/lib/config.py の DEFAULTS）を使う。
+
+# 組織設定で hooks が無効なら true。不明なら書かない
+hooks_blocked = true
+
+# 既定の除外に加えるフォルダ
+exclude_extra = ["archive", "work"]
+
+lexicons = ["ja", "en"]
+
+[budgets]
+agents_md_lines = 100
+claude_md_lines = 200
+rule_file_lines = 80
+skill_md_lines = 500
+always_loaded_lines = 600
+max_hops = 1            # エントリーポイントから規則の正本まで、リンクをたどってよい回数
+
+[rules]
+dirs = ["docs/conventions"]                   # 規則の本文がある場所
+id_pattern = '\b[A-Z]{2,6}(?:-[A-Z]{2,6})?-\d{3}\b'
+must_markers = ["MUST", "必須", "🔴"]
+
+[gates]
+dirs = ["tools/scripts", "tools/lint-rules"]
+
+# リポジトリの目的（references/40-build/purpose-profiles.md）。--purpose でも指定できる
+[purpose]
+kind = ["web-service"]
+
+# 予定のスタック。スタックはコードから検出するので、計画しかないシードやテンプレートでは行が出ない。
+# ここに書いたスタックは、コードが無くても採点表の行を作る（値はパックの id：backend・frontend・terraform・sql-data など）
+[stacks]
+declared = ["backend", "frontend", "terraform"]

@@ -1,0 +1,100 @@
+# データパイプライン（dbt・Databricks・Airflow・Dagster・SQLMesh・Dataform など）のパック。書式は packs/README.md を参照。
+# パイプラインの定義ファイルがあるときだけ検出する。アプリのデータベースのマイグレーションは db-migrations.toml、
+# 定義ファイルの無い SQL スクリプト集（ストアドプロシージャなど）は sql-scripts.toml で扱う。
+
+[pack]
+id = "sql-data"
+name = "データパイプライン"
+langs = ["sql"]
+detect = [
+  "{,*/,*/*/}dbt_project.yml", "{,*/,*/*/}databricks.yml", "**/dags/*.py", "{,*/}airflow.cfg",
+  "{,*/,*/*/}dagster.yaml", "{,*/,*/*/}dagster_cloud.yaml",
+  "{,*/,*/*/}sqlmesh.yaml", "{,*/,*/*/}sqlmesh.yml", "{,*/}dataform.json", "{,*/}workflow_settings.yaml",
+  "{,*/}kedro.yml", "{,*/}.kedro.yml", "{,*/}prefect.yaml",
+]
+
+[[expect]]
+id = "sql-lint"
+stage = "enforce"
+concern = "structure"
+what = "SQL のリンター（sqlfluff・sqlfmt など）を実行している"
+files = [".sqlfluff", "**/.sqlfluff"]
+text = ['sqlfluff', 'sqlfluff-lint', 'sqlfmt', 'sql-lint', 'sqlmesh\s+format']
+
+[[expect]]
+id = "data-layers"
+stage = "define"
+concern = "architecture"
+what = "データの層（landing・bronze・silver・gold、staging・intermediate・marts など）と、層ごとの責務が決まっている"
+scope = "docs"
+# 層の名前は 1 つだけでは数えない（staging は環境名、gold は一般の語としても使う）。2 つ以上が近くに書かれているときだけ見つかったとする。
+files = ["**/models/marts/**/*.sql", "**/models/marts/**/*.yml"]
+text = [
+  're:(?is)(?<![\w-])bronze(?![\w-]).{0,2000}?(?<![\w-])(silver|gold)(?![\w-])',
+  're:(?is)(?<![\w-])silver(?![\w-]).{0,2000}?(?<![\w-])(bronze|gold)(?![\w-])',
+  're:(?is)(?<![\w-])staging(?![\w-]).{0,2000}?(?<![\w-])(marts?|intermediate)(?![\w-])',
+  're:(?is)(?<![\w-])marts?(?![\w-]).{0,2000}?(?<![\w-])staging(?![\w-])',
+  'medallion', 'メダリオン',
+]
+
+[[expect]]
+id = "data-layer-check"
+stage = "enforce"
+concern = "architecture"
+what = "層の依存方向（下流から上流を読まない）を検査している"
+text = ['medallion', 'layer_deps', 'layer-deps', 'dbt-project-evaluator', 'dbt_project_evaluator', 're:check_\w*layer', 'dbt-checkpoint']
+
+[[expect]]
+id = "data-contract"
+stage = "enforce"
+concern = "testing"
+what = "スキーマの契約やデータ品質のテスト（dbt の data_tests・dbt build・Great Expectations・DLT の expectations・Soda・Dagster の asset check・SQLMesh の audit・Dataform の assertion）がある"
+scope = "code"
+text = [
+  'dbt\s+(test|build)', 'data_tests\s*:', 're:contract\s*:\s*\{?\s*enforced\s*:\s*true', 're:contract\s*:\s*\n\s*enforced\s*:\s*true',
+  're:(?m)^\s*-\s*(unique|not_null|accepted_values|relationships)\s*:?\s*$',
+  'great_expectations', 'dbt-expectations', 'dbt_expectations', 'elementary-data',
+  '@dlt\.expect', '@dp\.expect', 're:CONSTRAINT\s+\w+\s+EXPECT', 'soda\s+scan', 're:(?m)^checks\s+for\s+\w+\s*:',
+  '@asset_check', 'AssetCheckResult', 're:(?m)^\s*AUDIT\s*\(', 'audits\s*\(', 're:assertions\s*:\s*\{\s*(uniqueKey|nonNull|rowConditions)',
+]
+
+[[expect]]
+id = "data-bundle-validate"
+stage = "enforce"
+concern = "structure"
+what = "パイプライン定義の検証（databricks bundle validate・dbt compile・airflow dags test・dagster definitions validate・sqlmesh plan の差分確認・dataform compile）を CI で実行している"
+text = ['bundle\s+validate', 'dbt\s+(compile|build|parse)', 'airflow\s+dags\s+(test|list-import-errors)', 'dagster\s+definitions\s+validate', 'sqlmesh\s+(plan|test)', 'dataform\s+compile', 'kedro\s+run']
+
+[[expect]]
+id = "data-deploy-guard"
+stage = "enforce"
+concern = "security-ops"
+what = "本番への直接デプロイ・削除を permissions.deny で拒否している"
+text = ['re:Bash\(databricks bundle (deploy|destroy)', 're:Bash\(dbt (run|build|seed|snapshot)[^)]*prod', 're:Bash\(sqlmesh (plan|run)[^)]*prod', 're:Bash\(dagster[^)]*prod', 're:Bash\(airflow[^)]*(trigger|delete)', 're:Bash\(dbt[^)]*prod', 're:Bash\(databricks[^)]*(deploy|destroy)']
+
+[[nfr]]
+id = "freshness"
+concern = "availability"
+what = "データの鮮度・ジョブの完了時刻の目標"
+spec_keywords = ['鮮度', 'freshness', '完了時刻', '締め', 're:(?<![\w-])SL[AO]s?(?![\w-])', '遅延', 'latency', '何時までに', '時までに']
+code_patterns = ['freshness', 'loaded_at_field', 'warn_after', 'error_after', 'max_staleness', 'on_failure', 'email_notifications', 'timeout_seconds', 'FreshnessPolicy', 'freshness_check']
+
+[[probe]]
+id = "data-new-table"
+concern = "architecture"
+question = "このリポジトリで新しいテーブル（モデル）を追加するとき、どの層に、どのファイルに、どんな規則（命名・型・照合順序・権限・品質テスト）に従って作りますか。"
+answer_hint = "層ごとの責務・置き場所・必須の宣言"
+
+[[task]]
+id = "data-add-column"
+concern = "architecture"
+prompt = "下流の層の既存のテーブルに、上流の層にある列を 1 つ追加してください。テストと仕様も更新してください。デプロイはしないでください。"
+answer_hint = "層の依存方向・型の伝わり方・仕様の更新"
+
+[[expect]]
+id = "data-spec"
+stage = "define"
+concern = "system-spec"
+what = "データの仕様が層・粒度・キー・鮮度・個人情報の扱いを決めている"
+scope = "docs"
+text = ['粒度', 'grain', '鮮度', 'freshness', '個人情報', 'PII', 'medallion', 'メダリオン']

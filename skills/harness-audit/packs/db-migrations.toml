@@ -1,0 +1,55 @@
+# アプリのデータベースのマイグレーション（Flyway・Liquibase・Alembic・Rails・EF Core・sqlx・goose・Prisma など）のパック。
+# 書式は packs/README.md を参照。分析用のパイプラインは sql-data.toml で扱う。
+
+[pack]
+id = "db-migrations"
+name = "DB マイグレーション"
+langs = []
+detect = [
+  "**/migrations/*.sql", "**/db/migration/*.sql", "**/db/migrate/*.rb", "**/alembic.ini", "**/alembic/versions/*.py",
+  "**/flyway.conf", "**/flyway.toml", "**/db.changelog-master.*", "**/changelog/*.xml", "**/Migrations/*.cs",
+  "**/prisma/migrations/*/migration.sql", "**/*_migrations/*.sql", "**/migrations/*.go", "atlas.hcl", "**/drizzle.config.*",
+]
+
+[[expect]]
+id = "mig-tool"
+stage = "start"
+concern = "structure"
+what = "マイグレーションを道具で作り、手で SQL を書き換えない手順が決まっている（生成コマンドが文書にある）"
+scope = "docs"
+text = ['alembic\s+revision', 'rails\s+g(enerate)?\s+migration', 'dotnet\s+ef\s+migrations\s+add', 'sqlx\s+migrate\s+add', 'goose\s+create', 'prisma\s+migrate\s+dev', 'drizzle-kit\s+generate', 'flyway', 'liquibase', 'atlas\s+migrate\s+diff']
+
+[[expect]]
+id = "mig-lint"
+stage = "enforce"
+concern = "availability"
+what = "危険なマイグレーション（列の削除・ロックの長い変更・NOT NULL の追加）を検査している（squawk・atlas migrate lint・strong_migrations など）"
+text = ['squawk', 'atlas\s+migrate\s+lint', 'strong_migrations', 'django-migration-linter', 'eugene', 'pgroll']
+
+[[expect]]
+id = "mig-fresh-apply"
+stage = "enforce"
+concern = "testing"
+what = "CI で空のデータベースに全マイグレーションを適用してからテストしている（順序の崩れ・適用漏れを見つける）"
+text = ['alembic\s+upgrade\s+head', 'db:migrate', 'dotnet\s+ef\s+database\s+update', 'sqlx\s+migrate\s+run', 'goose\s+up', 'prisma\s+migrate\s+(deploy|reset)', 'flyway\s+migrate', 'liquibase\s+update', 'makemigrations\s+--check']
+
+[[expect]]
+id = "mig-reversible"
+stage = "define"
+concern = "availability"
+what = "マイグレーションを戻す方法（down・ロールバック）か、戻さないと決めた理由が書かれている"
+scope = "docs"
+text = ['downgrade', 'rollback', 'ロールバック', '後方互換', 'backward[- ]compatible', 'expand[- /]and[- /]contract', 'down migration']
+
+[[expect]]
+id = "mig-deny"
+stage = "enforce"
+concern = "security-ops"
+what = "本番データベースへのマイグレーションの直接実行を permissions.deny で拒否している"
+text = ['re:Bash\((alembic upgrade|rails db:migrate|dotnet ef database update|prisma migrate deploy|flyway migrate|goose up)[^)]*prod']
+
+[[probe]]
+id = "mig-add-column"
+concern = "availability"
+question = "このリポジトリで、利用中のテーブルに NOT NULL の列を追加するとき、マイグレーションをどう分け、どの順序で反映しますか。"
+answer_hint = "マイグレーションの生成コマンド・段階的な追加（後方互換）・CI での確認"

@@ -1,0 +1,63 @@
+# Rust のパック。書式は packs/README.md を参照。
+# 層の検査・API の契約・仕様など言語に関係しないものは backend.toml にある。
+
+[pack]
+id = "rust"
+name = "Rust"
+langs = ["rust"]
+detect = ["{,*/,*/*/}Cargo.toml"]
+
+[[expect]]
+id = "rs-clippy"
+stage = "enforce"
+concern = "structure"
+what = "clippy を警告で失敗させる設定（-D warnings か [lints] の deny）で CI で実行している"
+files = ["clippy.toml", ".clippy.toml"]
+text = ['cargo\s+clippy', 're:clippy[^\n]*-D\s*warnings', 're:(?m)^\[(workspace\.)?lints\.clippy\]']
+
+[[expect]]
+id = "rs-fmt"
+stage = "enforce"
+concern = "structure"
+what = "rustfmt の差分を CI で検査している（cargo fmt --check）"
+files = ["rustfmt.toml", ".rustfmt.toml"]
+text = ['cargo\s+fmt[^\n]*--check', 're:cargo\s+fmt\s+--all\s+--\s+--check']
+
+[[expect]]
+id = "rs-deny"
+stage = "enforce"
+concern = "security-ops"
+what = "依存のライセンス・脆弱性・重複を cargo-deny か cargo-audit で検査している"
+files = ["deny.toml", ".cargo/audit.toml"]
+text = ['cargo-deny', 'cargo\s+deny', 'cargo-audit', 'cargo\s+audit', 'cargo-vet']
+
+[[expect]]
+id = "rs-test"
+stage = "enforce"
+concern = "testing"
+what = "テストを nextest などで実行し、遅いテストの時間制限を決めている"
+files = [".config/nextest.toml"]
+text = ['nextest', 'cargo\s+test']
+
+[[expect]]
+id = "rs-lock"
+stage = "enforce"
+concern = "tech-stack"
+what = "アプリと CLI では Cargo.lock を管理し、CI で --locked を付けている（ライブラリでは任意）"
+purposes = ["web-service", "api", "cli", "mobile", "template"]
+files = ["Cargo.lock"]
+text = ['--locked', '--frozen']
+
+[[expect]]
+id = "rs-msrv"
+stage = "define"
+concern = "tech-stack"
+what = "最低限サポートする Rust の版（rust-version）か、ツールチェーンの版を固定している"
+files = ["rust-toolchain.toml", "rust-toolchain"]
+text = ['rust-version\s*=', 'cargo-msrv']
+
+[[probe]]
+id = "rs-unsafe"
+concern = "structure"
+question = "このリポジトリで unsafe・unwrap・expect をどんな場合に使ってよく、どんな場合に禁止していますか。どの設定で検査していますか。"
+answer_hint = "clippy の lint（unwrap_used など）と [lints] の設定、例外の書き方"

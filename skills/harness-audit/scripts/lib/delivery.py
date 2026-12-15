@@ -1,0 +1,186 @@
+"""③伝達：何が自動で読み込まれ、規則まで何回リンクをたどるかを測る。"""
+from __future__ import annotations
+
+import posixpath
+import re
+from collections import deque
+
+from .fsutil import Repo, glob_match, line_count, line_no, text_of
+from .inventory import all_harness_docs
+
+IMPORT_RE = re.compile(r"(?m)(?:^|\s)@((?:\.{1,2}/|~/)?[\w.\-/]+\.(?:md|txt|toml|json|ya?ml))\b")
+MDLINK_RE = re.compile(r"\[[^\]\n]*\]\(\s*<?([^)\s>#]+)(?:#[^)\s]*)?>?(?:\s+\"[^\"]*\")?\s*\)")
+TICK_RE = re.compile(r"`((?:\.{1,2}/)?[\w.\-]+(?:/[\w.\-]+)+\.(?:md|toml|ya?ml|json))`")
+CODE_FENCE_RE = re.compile(r"(?ms)^```.*?^```")
+
+
+def _strip_fences(text: str) -> str:
+    return CODE_FENCE_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
+def _resolve(repo: Repo, src: str, target: str) -> str | None:
+    if re.match(r"^[a-z]+:", target) or target.startswith("~"):
+        return None
+    base = posixpath.dirname(src)
+    cands = []
+    if target.startswith("/"):
+        cands.append(target.lstrip("/"))
+    else:
+        cands.append(posixpath.normpath(posixpath.join(base, target)))
+        cands.append(posixpath.normpath(target))
+    for c in cands:
+        if c in repo.fileset:
+            return c
+        if c.rstrip("/") in repo.dirset:
+            return c.rstrip("/") + "/"
+    return None
+
+
+def edges_of(repo: Repo, src: str) -> dict:
+    text = _strip_fences(text_of(repo, src))
+    imports, links, missing = [], [], []
+    for m in IMPORT_RE.finditer(text):
+        t = m.group(1)
+        r = _resolve(repo, src, t)
+        if r:
+            imports.append(r)
+        elif not t.startswith("~"):
+            missing.append({"kind": "import", "target": t, "line": line_no(text, m.start())})
+    for rx, kind in ((MDLINK_RE, "link"), (TICK_RE, "path")):
+        for m in rx.finditer(text):
+            t = m.group(1)
+            if re.match(r"^[a-z]+:", t) or t.startswith("#"):
+                continue
+            r = _resolve(repo, src, t)
+            if r:
+                links.append(r)
+            elif kind == "link":
+                missing.append({"kind": "link", "target": t, "line": line_no(text, m.start())})
+    return {"imports": imports, "links": links, "missing": missing}
+
+
+def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
+    repo.fileset = set(repo.files)
+    dirs = set()
+    for f in repo.files:
+        parts = f.split("/")[:-1]
+        for i in range(1, len(parts) + 1):
+            dirs.add("/".join(parts[:i]))
+    repo.dirset = dirs
+
+    budgets = cfg["budgets"]
+    out: dict = {}
+
+    # 常に読み込まれるもの：ルートの CLAUDE.md とその @import（再帰）、paths の無い rules
+    always, import_rows = [], []
+    roots = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md") if f in repo.fileset]
+    queue = deque((f, 0) for f in roots)
+    seen = set(roots)
+    while queue:
+        cur, depth = queue.popleft()
+        always.append(cur)
+        e = edges_of(repo, cur)
+        for t in e["imports"]:
+            import_rows.append({"from": cur, "to": t, "exists": True})
+            if t not in seen and depth < 5 and not t.endswith("/"):
+                seen.add(t)
+                queue.append((t, depth + 1))
+        for mi in e["missing"]:
+            if mi["kind"] == "import":
+                import_rows.append({"from": cur, "to": mi["target"], "exists": False, "line": mi["line"]})
+    for r in inv["claude_rules"]:
+        if not r["paths"]:
+            always.append(r["path"])
+    always_rows = [{"path": f, "lines": line_count(repo, f)} for f in always]
+    total = sum(r["lines"] for r in always_rows)
+    out["always_loaded"] = {"files": always_rows, "total_lines": total,
+                            "budget": budgets["always_loaded_lines"],
+                            "over_budget": total > budgets["always_loaded_lines"]}
+    out["imports"] = import_rows
+    out["agents_md_imported"] = any(r["to"] == "AGENTS.md" and r["exists"] for r in import_rows)
+
+    # paths 付きの rules が実際のファイルに一致するか
+    rp = []
+    for r in inv["claude_rules"]:
+        if not r["paths"]:
+            continue
+        counts = {p: sum(1 for f in repo.files if glob_match(p, f)) for p in r["paths"]}
+        rp.append({"path": r["path"], "paths": r["paths"], "matches": counts,
+                   "dead": all(c == 0 for c in counts.values())})
+    out["rules_paths"] = rp
+
+    # エントリーポイントからのリンクをたどる回数（BFS）
+    start = set(always)
+    start.update(r["path"] for r in inv["claude_rules"])          # パスが合えば読み込まれる
+    start.update(e["path"] for e in inv["entry"]["nested_claude_md"])
+    dist = {f: 0 for f in start}
+    queue = deque(start)
+    while queue:
+        cur = queue.popleft()
+        if cur.endswith("/") or not cur.endswith((".md", ".mdx", ".txt")):
+            continue
+        e = edges_of(repo, cur)
+        for t in e["imports"] + e["links"]:
+            if t not in dist:
+                dist[t] = dist[cur] + 1
+                queue.append(t)
+                if t.endswith("/"):  # フォルダへのリンクは、その直下の md を 1 回で開けるとみなす
+                    for f in repo.files:
+                        if f.startswith(t) and "/" not in f[len(t):] and f.endswith(".md") and f not in dist:
+                            dist[f] = dist[t] + 1
+                            queue.append(f)
+    targets = [r["path"] for r in inv["rule_docs"]["files"]]
+    targets += [s["path"] for s in inv["skills"]] + [a["path"] for a in inv["agents"]]
+    targets += [e["path"] for e in inv["entry"]["root"]]
+    targets += inv["specs"][:200] + inv["adr"][:200]
+    hops = {}
+    for t in dict.fromkeys(targets):
+        hops[t] = dist.get(t)
+    out["hops"] = hops
+    max_hops = budgets["max_hops"]
+    out["hops_summary"] = {
+        "rule_docs_total": len(inv["rule_docs"]["files"]),
+        "rule_docs_unreachable": [r["path"] for r in inv["rule_docs"]["files"] if dist.get(r["path"]) is None],
+        "rule_docs_far": [r["path"] for r in inv["rule_docs"]["files"]
+                          if dist.get(r["path"]) is not None and dist[r["path"]] > max_hops],
+        "max_hops_budget": max_hops,
+    }
+
+    # 行数の予算
+    over = []
+    imported = {r["path"] for r in out["always_loaded"]["files"]}
+    for e in inv["entry"]["root"] + inv["entry"]["nested_claude_md"] + inv["entry"]["nested_agents_md"]:
+        # CLAUDE.md から読み込まれている AGENTS.md は、エントリーポイントそのものなので CLAUDE.md の目安で見る
+        thin_index = e["path"].endswith("AGENTS.md") and e["path"] not in imported
+        limit = budgets["agents_md_lines"] if thin_index else budgets["claude_md_lines"]
+        if e["lines"] > limit:
+            over.append({"path": e["path"], "lines": e["lines"], "budget": limit,
+                         "level": "near" if e["lines"] <= limit * 1.2 else "over"})
+    for r in inv["claude_rules"]:
+        if r["lines"] > budgets["rule_file_lines"]:
+            over.append({"path": r["path"], "lines": r["lines"], "budget": budgets["rule_file_lines"]})
+    for s in inv["skills"]:
+        if s["lines"] > budgets["skill_md_lines"]:
+            over.append({"path": s["path"], "lines": s["lines"], "budget": budgets["skill_md_lines"]})
+    out["budgets"] = over
+
+    # AGENTS.md だけのリポジトリ・入れ子の AGENTS.md。Claude Code は AGENTS.md を自動では読まない
+    files = set(repo.files)
+    agents_only = []
+    for f in sorted(files):
+        if f == "AGENTS.md" or f.endswith("/AGENTS.md"):
+            d = f[: -len("AGENTS.md")]
+            sib = d + "CLAUDE.md"
+            if sib not in files:
+                agents_only.append(f)
+            elif "AGENTS.md" not in (text_of(repo, sib) or ""):
+                agents_only.append(f + "（隣の CLAUDE.md が読み込んでいない）")
+    out["agents_md_not_loaded_by_claude"] = agents_only
+
+    # リンク切れ（ハーネスの文書から）
+    broken = []
+    for f in all_harness_docs(inv):
+        for mi in edges_of(repo, f)["missing"]:
+            broken.append({"from": f, **mi})
+    out["broken_links"] = broken
+    return out

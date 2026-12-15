@@ -1,0 +1,61 @@
+# JVM（Java・Kotlin・Scala）のパック。書式は packs/README.md を参照。
+# 層の検査・API の契約・仕様など言語に関係しないものは backend.toml にある。
+# Maven・Gradle の設定（pom.xml・build.gradle）の中身は、スクリプトが設定の範囲として読む場合にだけ見つかる。
+# 見つからないときは、ファイルを開いて確かめる。
+
+[pack]
+id = "jvm"
+name = "JVM（Java・Kotlin・Scala）"
+langs = ["java", "kotlin", "scala"]
+detect = ["{,*/,*/*/}pom.xml", "{,*/,*/*/}build.gradle", "{,*/,*/*/}build.gradle.kts", "settings.gradle", "settings.gradle.kts", "{,*/}build.sbt"]
+
+[[expect]]
+id = "jvm-format"
+stage = "enforce"
+concern = "structure"
+what = "フォーマッターの差分を CI で検査している（Spotless・ktlint・ktfmt・scalafmt）"
+files = [".scalafmt.conf"]
+text = ['spotless', 'spotlessCheck', 'spotless:check', 'ktlint', 'ktfmt', 'scalafmt', 'google-java-format', 'palantir-java-format']
+
+[[expect]]
+id = "jvm-lint"
+stage = "enforce"
+concern = "structure"
+what = "静的解析（Checkstyle・PMD・SpotBugs・Error Prone・detekt・Android Lint・scalafix）を CI で実行し、違反で失敗させている"
+files = ["checkstyle.xml", "**/checkstyle/*.xml", "**/pmd/*.xml", "**/spotbugs*.xml", "detekt.yml", "**/detekt/*.yml", "lint.xml", ".scalafix.conf"]
+text = ['checkstyle', 'pmd', 'spotbugs', 'errorprone', 'error_prone', 'detekt', 'lintDebug', 'scalafix', 'nullaway', 'NullAway']
+
+[[expect]]
+id = "jvm-coverage"
+stage = "measure"
+concern = "testing"
+what = "カバレッジ（JaCoCo・Kover・scoverage）を集め、下限で失敗させている"
+text = ['re:jacoco[^\n]*(minimum|coveredratio|COVEREDRATIO)', 'jacocoTestCoverageVerification', 'jacoco:check', 'koverVerify', 'kover', 'coverageMinimum', 'scoverage']
+
+[[expect]]
+id = "jvm-arch-test"
+stage = "enforce"
+concern = "architecture"
+what = "パッケージ・モジュールの依存方向を ArchUnit・Konsist・Spring Modulith で検査している"
+text = ['archunit', 'ArchUnit', 'Konsist', 'ApplicationModules\.of', 'spring-modulith']
+
+[[expect]]
+id = "jvm-wrapper"
+stage = "enforce"
+concern = "tech-stack"
+what = "Gradle・Maven の Wrapper を置き、ビルドツールの版を固定している（distributionSha256Sum があればなお良い）"
+files = ["gradle/wrapper/gradle-wrapper.properties", ".mvn/wrapper/maven-wrapper.properties", "project/build.properties"]
+
+[[expect]]
+id = "jvm-deps-pin"
+stage = "enforce"
+concern = "tech-stack"
+what = "依存の版を 1 か所で管理している（version catalog・BOM・dependencyManagement）か、ロックしている"
+files = ["gradle/libs.versions.toml", "**/gradle.lockfile"]
+text = ['dependencyManagement', 'dependencyLocking', 'enforcedPlatform', 're:platform\(']
+
+[[probe]]
+id = "jvm-done"
+concern = "harness-core"
+question = "このリポジトリで変更を完了と言う前に実行するビルドのコマンドは何ですか（./mvnw verify・./gradlew check など）。その中で、どの静的解析とテストが実行されますか。"
+answer_hint = "Wrapper 経由の 1 つのコマンドと、そこに含まれるタスク"

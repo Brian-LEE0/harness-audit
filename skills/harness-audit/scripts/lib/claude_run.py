@@ -1,0 +1,144 @@
+"""Helpers shared by probe_run.py and task_run.py: copy a repo, ablate the harness, run `claude -p`."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+_IGNORE_ANY = shutil.ignore_patterns(
+    ".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache",
+    ".ruff_cache", ".terraform", ".next", "*.tfstate", "*.tfstate.*", ".env", ".env.*",
+)
+_ROOT_ONLY = {"dist", "build", "worktrees"}  # src/build/ のようなソースのフォルダは残す
+
+
+def _make_ignore(root: Path):
+    def ignore(d, names):
+        out = set(_IGNORE_ANY(d, names))
+        if Path(d).resolve() == root.resolve():
+            out |= _ROOT_ONLY & set(names)
+        return out
+    return ignore
+
+# Files and folders that make up the harness. --ablate removes them from the copy.
+HARNESS_NAMES = {"AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".cursorrules"}
+HARNESS_DIRS = {".claude", ".cursor"}
+HARNESS_FILES = {".github/copilot-instructions.md"}
+
+
+def copy_repo(src: Path, dst: Path, ablate: bool) -> list[str]:
+    """Copy src to dst. With ablate, remove the harness and return what was removed."""
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=_make_ignore(src))
+    removed: list[str] = []
+    if not ablate:
+        return removed
+    for p in sorted(dst.rglob("*"), key=lambda x: len(x.parts), reverse=True):
+        rel = p.relative_to(dst).as_posix()
+        if (p.is_file() and (p.name in HARNESS_NAMES or rel in HARNESS_FILES)) or (p.is_dir() and p.name in HARNESS_DIRS):
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+            removed.append(rel)
+    return removed
+
+
+def git_baseline(repo: Path) -> None:
+    """Make the copy a git repo with one commit so `git diff` shows the session's changes."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "audit", "GIT_AUTHOR_EMAIL": "audit@example.invalid",
+           "GIT_COMMITTER_NAME": "audit", "GIT_COMMITTER_EMAIL": "audit@example.invalid"}
+    for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                ["git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "baseline", "--no-verify"]):
+        subprocess.run(cmd, cwd=repo, env=env, check=True, capture_output=True)
+
+
+def preflight() -> str | None:
+    """claude CLI がログインしているかを確かめる。問題があれば理由を返す。"""
+    try:
+        r = subprocess.run([claude_exe(), "auth", "status"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"claude auth status を実行できない：{e}"
+    out = (r.stdout or "") + (r.stderr or "")
+    if '"loggedIn": false' in out or "not logged in" in out.lower():
+        return "claude CLI がログインしていない。`claude auth login` を実行してから再度試す。"
+    # ログインしていても、組織の最低バージョンなどで全セッションが起動直後に落ちることがある
+    # （2026-12-15 実測：2.1.314 が「最低 2.1.321」で 30 回中 26 回失敗）。安い 1 回で先に確かめる。
+    try:
+        with tempfile.TemporaryDirectory(prefix="ha-preflight-") as d:
+            r = subprocess.run([claude_exe(), "-p", "Reply with OK only.", "--output-format", "json",
+                                "--no-session-persistence", "--max-budget-usd", "0.05"],
+                               cwd=d, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"claude -p の試し実行に失敗した：{e}"
+    if r.returncode != 0 or '"is_error":true' in (r.stdout or "").replace(" ", ""):
+        tail = ((r.stderr or "") + (r.stdout or "")).strip()[-600:]
+        return f"claude -p の試し実行が失敗した（exit {r.returncode}）。全セッションが同じ理由で落ちるので中止する：\n{tail}"
+    return None
+
+
+def claude_exe() -> str:
+    exe = shutil.which("claude") or shutil.which("claude.cmd")
+    if not exe:
+        raise SystemExit("claude CLI が見つからない。PATH を確認する。")
+    return exe
+
+
+def run_claude(prompt: str, cwd: Path, *, model: str | None, budget_usd: float, allowed_tools: list[str] | None,
+               permission_mode: str | None, timeout_s: int) -> dict:
+    """Run one fresh `claude -p` session and summarise its stream-json output."""
+    cmd = [claude_exe(), "-p", prompt, "--output-format", "stream-json", "--verbose",
+           "--setting-sources", "project,local", "--no-session-persistence", "--max-budget-usd", str(budget_usd)]
+    if model:
+        cmd += ["--model", model]
+    if allowed_tools:
+        cmd += ["--allowedTools", *allowed_tools]
+    if permission_mode:
+        cmd += ["--permission-mode", permission_mode]
+    t0 = time.time()
+    try:
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout_s)
+        out, err, code = proc.stdout, proc.stderr, proc.returncode
+    except subprocess.TimeoutExpired as e:
+        out, err, code = (e.stdout or "") if isinstance(e.stdout, str) else "", "timeout", -1
+    res: dict = {"exit_code": code, "seconds": round(time.time() - t0, 1), "answer": "", "cost_usd": None,
+                 "num_turns": None, "is_error": code != 0, "files_read": [], "tools": {}, "stderr_tail": err[-2000:]}
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "assistant":
+            for c in (ev.get("message") or {}).get("content") or []:
+                if c.get("type") == "tool_use":
+                    name = c.get("name", "?")
+                    res["tools"][name] = res["tools"].get(name, 0) + 1
+                    inp = c.get("input") or {}
+                    fp = inp.get("file_path") or inp.get("path")
+                    if name in ("Read", "Glob", "Grep") and fp:
+                        res["files_read"].append(_rel(fp, cwd))
+        elif ev.get("type") == "result":
+            res["answer"] = ev.get("result") or ""
+            res["cost_usd"] = ev.get("total_cost_usd")
+            res["num_turns"] = ev.get("num_turns")
+            res["is_error"] = bool(ev.get("is_error")) or code != 0
+    return res
+
+
+def _rel(p: str, base: Path) -> str:
+    try:
+        return Path(p).resolve().relative_to(base.resolve()).as_posix()
+    except (ValueError, OSError):
+        return p.replace("\\", "/")
+
+
+def parse_sources(answer: str) -> list[str]:
+    for line in reversed(answer.splitlines()):
+        s = line.strip().lstrip("*").strip()
+        if s.upper().startswith("SOURCES:"):
+            return [x.strip().strip("`") for x in s.split(":", 1)[1].split(",") if x.strip()]
+    return []

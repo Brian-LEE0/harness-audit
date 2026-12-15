@@ -1,0 +1,22 @@
+{
+  "name": "harness-audit",
+  "owner": {
+    "name": "Brian-LEE0",
+    "url": "https://github.com/Brian-LEE0"
+  },
+  "metadata": {
+    "description": "Audit and build AI-development harnesses (CLAUDE.md, AGENTS.md, rules, gates, CI, specs) so fresh Claude Code sessions produce consistent quality.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "harness-audit",
+      "description": "Score a repository's AI-development harness (5 stages x 6 clarity attributes) with evidence, and build a purpose-fit harness and system specs where none exists.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/harness-audit"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Words that tend to make rules unverifiable. One per line. Matched case-insensitively on word boundaries.
+appropriate
+appropriately
+as needed
+as appropriate
+if possible
+where possible
+when possible
+when necessary
+if necessary
+reasonable
+reasonably
+sufficient
+sufficiently
+generally
+usually
+typically
+ideally
+try to
+should consider
+consider using
+as much as possible
+etc.
+and so on
+best effort
+properly

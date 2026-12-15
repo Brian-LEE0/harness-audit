@@ -1,0 +1,185 @@
+# バックエンド（Python・Node・Go・Ruby・PHP・Elixir、JVM・.NET・Rust の共通部分）のパック。書式は packs/README.md を参照。
+# 言語ごとの道具（JVM の checkstyle・.NET の analyzers・Rust の clippy など）は jvm.toml・dotnet.toml・rust.toml にある。
+# ここには、どの言語でも同じ形で期待するもの（層の検査・API の契約・SAST・仕様）と、
+# Python・Node・Go などで道具の名前が決まっているもの（langs で絞る）を置く。
+
+[pack]
+id = "backend"
+name = "バックエンド"
+langs = ["python", "go", "ruby", "php", "elixir", "typescript", "javascript"]
+# ルートかワークスペースのメンバー（apps/api/ など 2 階層まで）にマニフェストがあるときだけ検出する。
+# requirements.txt だけでは検出しない（dbt の依存や補助スクリプトの依存を書くのにも使われるため）。
+detect = [
+  "{,*/,*/*/}pyproject.toml", "{,*/,*/*/}setup.py", "{,*/,*/*/}Pipfile",
+  "{,*/,*/*/}go.mod", "{,*/,*/*/}pom.xml", "{,*/,*/*/}build.gradle", "{,*/,*/*/}build.gradle.kts",
+  "{,*/,*/*/}*.csproj", "{,*/,*/*/}Cargo.toml", "{,*/,*/*/}Gemfile", "{,*/,*/*/}composer.json", "{,*/,*/*/}mix.exs",
+  "{,*/,*/*/}nest-cli.json", "{,src/}server.{ts,js}", "{apps,services,packages}/*/{,src/}server.{ts,js}",
+  "{,src/}manage.py", "{,src/}{wsgi,asgi}.py",
+  "{,*/,*/*/}bunfig.toml", "action.yml", "action.yaml", "{,src/}{index,main,app}.ts",
+]
+# Node・Bun のサーバーや GitHub Action（.tsx を持たない TS のサービス）も検出する
+detect_text = [
+  ["{,*/,*/*/}package.json", '"(express|fastify|hono|koa|@nestjs/core|elysia|@actions/core|@hapi/hapi|@trpc/server)"\s*:'],
+]
+detect_ignore = ["scripts/**", "tools/**", "hack/**", "bench/**", "benchmarks/**", ".devcontainer/**", "infra/**/lambda*/**"]
+
+[[expect]]
+id = "be-lint"
+stage = "enforce"
+concern = "structure"
+what = "言語の標準のリンターとフォーマッター（ruff・eslint・golangci-lint・go vet・rubocop・phpstan・credo など）を CI で実行している"
+langs = ["python", "go", "typescript", "javascript", "ruby", "php", "elixir"]
+files = ["ruff.toml", ".ruff.toml", ".golangci.yml", ".golangci.yaml", ".golangci.toml", ".rubocop.yml", "phpstan.neon", "phpstan.neon.dist", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", ".credo.exs"]
+text = ['ruff\s+(check|format)', '\[tool\.ruff', 'flake8', 'pylint', 'eslint', 'biome\s+(check|ci|lint)', 'golangci-lint', 're:golangci-lint-action', 'go\s+vet', 'staticcheck', 'gofmt', 'rubocop', 'standardrb', 'phpstan', 'psalm', 'php-cs-fixer', 'phpcs', 'credo', 'mix\s+format']
+
+[[expect]]
+id = "be-types"
+stage = "enforce"
+concern = "structure"
+what = "型検査（mypy・pyright・tsc・sorbet・phpstan の高い level）を CI で実行している。コンパイルする言語では不要"
+langs = ["python", "typescript", "javascript", "ruby", "php"]
+text = ['mypy', 'pyright', 'basedpyright', '\[tool\.mypy', 'tsc\s+(--noEmit|-b|--build)', 'sorbet', 'srb\s+tc', 'steep\s+check', 're:(?m)^\s*level\s*:\s*(max|[6-9])\b']
+
+[[expect]]
+id = "be-arch-test"
+stage = "enforce"
+concern = "architecture"
+what = "層の依存方向をアーキテクチャテストで検査している（import-linter・depguard・ArchUnit・NetArchTest・packwerk・deptrac など）"
+files = [".importlinter", "**/.importlinter", ".go-arch-lint.yml", "deptrac.yaml", "packwerk.yml"]
+text = ['import-linter', 'importlinter', 'lint-imports', 'pytestarch', 'archunit', 'ArchUnit', 'ArchUnitNET', 'NetArchTest', 'depguard', 'go-arch-lint', 'dependency-cruiser', 'packwerk', 'deptrac', 'layer_deps', 'layer-deps']
+
+[[expect]]
+id = "be-coverage"
+stage = "measure"
+concern = "testing"
+what = "カバレッジの下限で失敗させている（fail_under・coverageThreshold・go-test-coverage・SimpleCov・Codecov の target など）"
+langs = ["python", "go", "typescript", "javascript", "ruby", "php", "elixir"]
+files = ["codecov.yml", ".codecov.yml", ".testcoverage.yml"]
+text = ['fail_under', '--cov-fail-under', 'coverageThreshold', 'diff-cover', 'go-test-coverage', 'minimum_coverage', 're:--min-coverage', 'coveralls']
+
+[[expect]]
+id = "be-test-timeout"
+stage = "enforce"
+concern = "testing"
+what = "テストの時間制限を設定している（pytest-timeout・go test -timeout・testTimeout）"
+langs = ["python", "go", "typescript", "javascript", "ruby"]
+text = ['pytest-timeout', 're:(?m)^\s*timeout\s*=\s*\d', 're:go\s+test[^\n]*\s-timeout', 're:(pytest|jest|mocha|vitest|rspec)[^\n]*--timeout', 'testTimeout', 'rspec-timeout']
+
+[[expect]]
+id = "be-api-contract"
+stage = "enforce"
+concern = "api-slo"
+what = "API 定義（OpenAPI・protobuf など）のスナップショットや契約テストで、仕様とのずれを検出している"
+purposes = ["web-service", "api", "sdk"]
+files = ["**/openapi.json", "**/openapi.yaml", "**/openapi.yml", "buf.yaml", "**/buf.yaml"]
+text = ['schemathesis', 'spectral', 'oasdiff', 'openapi-diff', 'dredd', 'pact', 'pactflow', 'buf\s+breaking', 'graphql-inspector']
+
+[[expect]]
+id = "be-dead-deps"
+stage = "enforce"
+concern = "tech-stack"
+what = "未使用・未宣言の依存を検査している（deptry・knip・depcheck・go mod tidy の差分・cargo-machete など）"
+text = ['deptry', 'knip', 'depcheck', 'go\s+mod\s+tidy', 'cargo-machete', 'cargo-udeps', 'composer-unused', 'dependency-analysis']
+
+[[expect]]
+id = "be-lock"
+stage = "enforce"
+concern = "tech-stack"
+what = "依存のロックファイルがあり、ずれを検査している"
+files = ["uv.lock", "poetry.lock", "Pipfile.lock", "requirements*.lock", "go.sum", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "gradle.lockfile", "**/gradle.lockfile", "Cargo.lock", "Gemfile.lock", "composer.lock", "mix.lock", "**/packages.lock.json"]
+
+[[expect]]
+id = "be-sast"
+stage = "enforce"
+concern = "security-ops"
+what = "静的解析によるセキュリティ検査（semgrep・bandit・CodeQL・gosec・brakeman など）"
+files = [".semgrep.yml", ".semgrep/*", "**/semgrep/*.yml", ".bandit"]
+text = ['semgrep', 're:semgrep-action', 'bandit', 'codeql', 're:codeql-action', 'gosec', 'brakeman', 'find-sec-bugs', 'security-code-scan', 'sobelow']
+
+[[nfr]]
+id = "api-latency"
+concern = "api-slo"
+purposes = ["web-service", "api"]
+what = "API の応答時間・可用性の SLO"
+spec_keywords = ['re:(?<![\w-])SL[OIA]s?(?![\w-])', 'p9[59]', 'パーセンタイル', 'percentile', 'レイテンシ', 'latency', '応答時間', 'response time', '응답', 'x-slo', 'エラーバジェット', 'error budget']
+code_patterns = ['x-slo', 'thresholds\s*:', 'http_req_duration', 'locust', 'jmeter', 'gatling', 'p\(9[59]\)', 'kind:\s*PrometheusServiceLevel', 'sloth', 'pyrra']
+
+[[nfr]]
+id = "api-constraints"
+concern = "api-slo"
+purposes = ["web-service", "api", "sdk"]
+what = "タイムアウト・本文の上限・ページサイズ・レート制限・冪等キー"
+spec_keywords = ['タイムアウト', 're:(?i)(?<![\w-])timeouts?\s*(of|is|=|:|は)?\s*\d', 'ページサイズ', 'page[_\s-]?size', 'レート制限', 'rate[_\s-]?limit', 'Idempotency', '冪等', '本文の上限', 'body\s*limit', 'max[_\s-]?body', '429', 'Retry-After']
+code_patterns = ['timeout\s*=', 'x-timeout-ms', 'max_page_size', 'page_size.*maximum', 'RateLimit', 'Idempotency-Key', 'max_body_size', 'client_max_body_size']
+
+[[probe]]
+id = "be-new-endpoint"
+concern = "architecture"
+question = "このリポジトリで新しい API エンドポイントを追加するとき、どのファイルを作り（または編集し）、どの層の依存の規則に従い、どのテストを書きますか。"
+answer_hint = "モジュールの構成・層の依存方向・テストの種類と置き場所"
+
+[[probe]]
+id = "be-slo"
+concern = "api-slo"
+question = "このサービスの API の応答時間の目標（p95・p99）とタイムアウトの既定値はいくつで、どこに書いてありますか。"
+answer_hint = "仕様や API 定義の数値。無ければ「書かれていない」が正答"
+
+[[probe]]
+id = "be-pattern"
+concern = "architecture"
+question = "このリポジトリでは、Repository パターンや依存性の注入をどんな条件のときに使い、どんなときに使いませんか。"
+answer_hint = "パターンを導入する条件と、導入しない条件"
+
+[[task]]
+id = "be-add-endpoint"
+concern = "architecture"
+prompt = "既存のモジュールの 1 つに、ID で 1 件を取得するエンドポイントを追加してください。テストと仕様も更新してください。"
+answer_hint = "層の依存方向・命名・テストの置き場所・仕様の更新"
+
+[[expect]]
+id = "be-test-parallel"
+stage = "enforce"
+concern = "testing"
+what = "テストを並列またはシャーディングで実行している（pytest-xdist・--shard・parallel_tests・paratest）。go test のように既定で並列の言語では不要"
+langs = ["python", "typescript", "javascript", "ruby", "php"]
+text = ['pytest-xdist', '-n\s+auto', '--numprocesses', '--shard', 'pytest-split', 'parallel_tests', 'paratest', '--maxWorkers']
+
+[[expect]]
+id = "be-test-durations"
+stage = "measure"
+concern = "testing"
+what = "遅いテストの一覧を出している（pytest --durations・rspec --profile）"
+langs = ["python", "ruby"]
+text = ['--durations', 're:(?m)^\s*durations\s*=', 're:rspec[^\n]*--profile']
+
+[[expect]]
+id = "be-test-no-network"
+stage = "enforce"
+concern = "testing"
+what = "単体テストからのネットワーク接続を禁止している（pytest-socket・WebMock・nock の disableNetConnect など）"
+langs = ["python", "ruby", "typescript", "javascript"]
+text = ['pytest-socket', '--disable-socket', 'respx', 'responses\.activate', 'webmock', 'disable_net_connect', 'disableNetConnect', 'onUnhandledRequest\s*:\s*["\x27]error']
+
+[[expect]]
+id = "be-test-changed"
+stage = "deliver"
+concern = "testing"
+what = "変更に関係するテストだけを実行するコマンドがある（testmon・--changed・--lf など）"
+langs = ["python", "typescript", "javascript"]
+text = ['testmon', 'test:changed', 'test-changed', 'pytest-picked', '--lf', '--changed', 'vitest\s+related', '--findRelatedTests']
+
+[[expect]]
+id = "be-mutation"
+stage = "measure"
+concern = "testing"
+what = "ミューテーションテストでテストの効果を測っている（mutmut・Stryker・PIT・cargo-mutants・gremlins など）"
+text = ['mutmut', 'cosmic-ray', 'pitest', 'stryker', 'cargo-mutants', 'gremlins', 'go-mutesting', 'infection']
+
+[[expect]]
+id = "be-spec"
+stage = "define"
+concern = "system-spec"
+what = "バックエンドの仕様が API の約束（エラー応答の形・ページ分割・版の上げ方）を決めている"
+purposes = ["web-service", "api", "sdk"]
+scope = "docs"
+text = ['RFC\s*9457', 'RFC\s*7807', 'problem\+json', 'ページ分割', 'pagination', 're:(?i)cursor[- ]based', 'next_cursor', 'nextCursor', 'エラー応答', 'error response', 'API\s*versioning', 'API の版']

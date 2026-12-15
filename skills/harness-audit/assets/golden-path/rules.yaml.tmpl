@@ -1,0 +1,27 @@
+# 規則の台帳（正本）。規則の文書と .claude/rules の要約は、ここから生成する。
+# 必須（MUST）の規則には、review 以外のセンサーを付けるか、レビュー担当を明記する。
+# 例を検査する：examples の bad でセンサーが失敗し、good で合格することをテストする。
+
+- id: {{TF-001}}
+  level: MUST            # MUST | SHOULD | MAY
+  area: {{terraform}}
+  rule: "{{root module に resource を直接書かない}}"
+  why: "{{環境ごとの差分がモジュールの引数に集まり、レビューしやすくなる}}"
+  sensor:
+    tool: {{script}}      # ruff | eslint | tflint | semgrep | script | test | review
+    ref: {{tools/scripts/check_tf_root.py}}
+  fix: "{{modules/ にモジュールを作り、root から module ブロックで呼ぶ}}"
+  examples:
+    bad: {{docs/conventions/examples/TF-001/bad.tf}}
+    good: {{docs/conventions/examples/TF-001/good.tf}}
+  source: [{{HashiCorp Terraform style guide のURL}}]
+
+- id: {{TEST-001}}
+  level: MUST
+  area: testing
+  rule: "{{要件 ID ごとに、それを参照するテストが 1 件以上ある}}"
+  why: "{{仕様とテストの対応が切れると、仕様の変更がテストに反映されない}}"
+  sensor: { tool: script, ref: {{tools/scripts/check_traceability.py}} }
+  fix: "{{テストに @pytest.mark.req(\"REQ-...\") を付ける}}"
+  examples: { bad: {{...}}, good: {{...}} }
+  source: [{{...}}]

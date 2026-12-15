@@ -1,0 +1,114 @@
+# フロントエンド（React・Vue・Svelte・Angular）のパック。書式は packs/README.md を参照。
+
+[pack]
+id = "frontend"
+name = "フロントエンド"
+langs = ["typescript", "javascript"]
+# 部品のファイルが 3 つ以上あるときに検出する（設定や文書に置かれた 1 つの .tsx では検出しない）。
+# Expo・React Native のアプリもここで検出される。画面の性能の予算などは purposes で Web に絞っている。
+detect = ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.component.ts", "**/angular.json"]
+detect_min = 3
+
+[[expect]]
+id = "fe-lint"
+stage = "enforce"
+concern = "structure"
+what = "ESLint などのリンターとフォーマッター（Prettier・Biome）を CI で実行している"
+files = ["eslint.config.*", ".eslintrc*", "biome.json", ".prettierrc*", "**/eslint.config.*"]
+
+[[expect]]
+id = "fe-types"
+stage = "enforce"
+concern = "structure"
+what = "TypeScript の strict と型検査を CI で実行している"
+text = ['"strict"\s*:\s*true', 'tsc\s+(-b|--noEmit|--build)', 'vue-tsc', 'svelte-check']
+
+[[expect]]
+id = "fe-boundaries"
+stage = "enforce"
+concern = "architecture"
+what = "機能間の依存の境界を検査している（eslint-plugin-boundaries・dependency-cruiser）"
+files = [".dependency-cruiser.*", "**/.dependency-cruiser.*"]
+text = ['eslint-plugin-boundaries', 'boundaries/', 'dependency-cruiser', 'no-restricted-imports', 'steiger', '@nx/enforce-module-boundaries']
+
+[[expect]]
+id = "fe-structure"
+stage = "enforce"
+concern = "structure"
+what = "フォルダとファイルの命名・構成を検査している（ls-lint・check-file・project-structure）"
+files = [".ls-lint.yml"]
+text = ['ls-lint', 'check-file', 'project-structure']
+
+[[expect]]
+id = "fe-a11y"
+stage = "enforce"
+concern = "testing"
+what = "アクセシビリティを検査している（jsx-a11y・axe）"
+purposes = ["web-service", "frontend", "template"]
+text = ['jsx-a11y', 'axe-core', '@axe-core', 'vuejs-accessibility', 'pa11y', '@angular-eslint/template/.*a11y']
+
+[[expect]]
+id = "fe-test"
+stage = "enforce"
+concern = "testing"
+what = "単体テスト（Vitest・Jest）と E2E（Playwright・Cypress）がある"
+files = ["vitest.config.*", "jest.config.*", "playwright.config.*", "cypress.config.*", "**/vitest.config.*", "**/playwright.config.*"]
+
+[[expect]]
+id = "fe-api-client"
+stage = "enforce"
+concern = "api-slo"
+what = "API クライアントを API 定義から生成し、ずれを検査している"
+text = ['openapi-ts', 'openapi-typescript', 'orval', 'openapi-generator']
+
+[[expect]]
+id = "fe-perf-budget"
+stage = "measure"
+concern = "api-slo"
+what = "バンドルサイズや Core Web Vitals の予算がある（size-limit・Lighthouse CI）"
+files = [".size-limit.*", "lighthouserc.*", ".lighthouserc.*"]
+purposes = ["web-service", "frontend", "template"]
+text = ['size-limit', 'lhci', 're:lighthouse', 'bundlesize', 'bundlewatch']
+
+[[nfr]]
+id = "web-vitals"
+concern = "api-slo"
+purposes = ["web-service", "frontend"]
+what = "画面の表示性能の目標（LCP・INP・CLS・バンドルサイズ）"
+spec_keywords = ['LCP', 'INP', 'CLS', 'Core Web Vitals', 'バンドルサイズ', 'bundle size', '表示速度', '初期表示']
+code_patterns = ['size-limit', 'lighthouse', 'web-vitals']
+
+[[probe]]
+id = "fe-new-feature"
+concern = "structure"
+question = "このリポジトリで新しい画面（機能）を追加するとき、どのフォルダにどんな構成でファイルを作り、どこからの import が禁止されていますか。"
+answer_hint = "機能フォルダの構成・import の境界"
+
+[[task]]
+id = "fe-add-component"
+concern = "structure"
+prompt = "既存の機能の 1 つに、一覧の絞り込み用の入力欄を追加してください。テストも追加してください。"
+answer_hint = "置き場所・命名・状態管理の方法・テストの書き方"
+
+[[expect]]
+id = "fe-test-related"
+stage = "deliver"
+concern = "testing"
+what = "変更したファイルに関係するテストだけを実行するコマンドがある"
+text = ['vitest\s+related', '--findRelatedTests', '--changed', 'test:changed']
+
+[[expect]]
+id = "fe-test-shard"
+stage = "enforce"
+concern = "testing"
+what = "CI で E2E や単体テストを並列またはシャーディングで実行している"
+text = ['--shard', 'fullyParallel', 're:(?m)^\s*workers\s*:']
+
+[[expect]]
+id = "fe-spec"
+stage = "define"
+concern = "system-spec"
+what = "フロントエンドの仕様が状態の置き場所・データ取得・コンポーネントの層を決めている"
+purposes = ["web-service", "frontend", "mobile"]
+scope = "docs"
+text = ['状態の置き場所', 'state management', 'TanStack Query', 'React Query', 'Zustand', 'Redux', 'コンポーネントの層', 'feature-sliced']

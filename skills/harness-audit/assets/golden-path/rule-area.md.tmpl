@@ -1,0 +1,35 @@
+---
+paths:
+  - "{{infra/**/*.tf}}"
+---
+
+# {{Terraform}} の規則
+
+> このファイルは `{{infra/}}` のファイルを編集するときに自動で読み込まれる。80 行以内。
+> 規則の正本は `{{docs/conventions/rules.yaml}}`。ここは要約で、`{{task docs:rules}}` で生成する。
+
+| ID | レベル | 規則 | 検査 |
+|---|---|---|---|
+| {{TF-001}} | 必須 | {{root module に resource を直接書かない。modules/ のモジュールを呼ぶ}} | {{tflint・check_tf_root.py}} |
+| {{TF-002}} | 必須 | {{本番の RDS は multi_az = true、backup_retention_period は 7 以上}} | {{checkov CKV_AWS_157}} |
+
+## 例
+
+悪い例（`{{live/prd/app/main.tf}}`）：
+
+```hcl
+resource "aws_s3_bucket" "logs" { bucket = "logs" }
+```
+
+良い例：
+
+```hcl
+module "logs" {
+  source = "../../modules/log-bucket"
+  name   = "logs"
+}
+```
+
+## 迷ったとき
+
+{{判断に迷う場面と、そのときに読む ADR}}

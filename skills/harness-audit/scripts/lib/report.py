@@ -1,0 +1,109 @@
+"""result.json から、採点表の骨組み（report-draft.md）を作る。点は空欄のまま残す。"""
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+TEMPLATE = Path(__file__).resolve().parents[2] / "assets" / "report-template.md"
+CONCERN_LABEL = {
+    "harness-core": "ハーネス自体", "tech-stack": "技術の選定", "structure": "構成",
+    "architecture": "層の依存・パターン", "testing": "テスト", "api-slo": "API の制約・SLO",
+    "availability": "可用性・RTO/RPO", "docs-sync": "文書の同時更新", "security-ops": "秘密情報・破壊的操作",
+    "system-spec": "システムの仕様",
+}
+STAGES = ["define", "start", "deliver", "enforce", "measure"]
+
+
+def _rows(result: dict) -> str:
+    rows = []
+    for pid, st in result["stacks"].items():
+        if not st.get("detected"):
+            continue
+        concerns: dict[str, dict] = {}
+        for ex in st.get("expects", []):
+            c = concerns.setdefault(ex["concern"], {s: [] for s in STAGES})
+            c[ex["stage"]].append("－" if ex.get("not_applicable") else ("●" if ex["found"] else "○"))
+        for n in st.get("nfr", []):
+            c = concerns.setdefault(n["concern"], {s: [] for s in STAGES})
+            c["define"].append("●" if n["spec_hits"] else "○")
+            c["measure"].append("●" if n["code_hits"] else "○")
+        for cid, stages in concerns.items():
+            cells = []
+            for s in STAGES:
+                marks = "".join(stages[s])
+                cells.append(f"（手がかり {marks}）" if marks else "")
+            low = "（検出の確度：低）" if st.get("confidence") == "low" else ""
+            rows.append(f"| {st['name']}{low} × {CONCERN_LABEL.get(cid, cid)} | " + " | ".join(cells) + " | |")
+    for lang in result.get("unpacked_languages", []):
+        rows.append(f"| {lang}（パックなし。行を手で作る） | | | | | | |")
+    return "\n".join(rows)
+
+
+def _summary(r: dict, max_list: int) -> str:
+    d, c, e = r["delivery"], r["clarity"], r["enforcement"]
+    lines = []
+    al = d["always_loaded"]
+    lines.append(f"- 常に読み込まれる文書：{len(al['files'])} 件・合計 {al['total_lines']} 行（予算 {al['budget']} 行）")
+    lines.append(f"- AGENTS.md を CLAUDE.md から読み込んでいるか：{'はい' if d['agents_md_imported'] else 'いいえ'}")
+    over = [b for b in d["budgets"] if b.get("level") != "near"]
+    near = [b for b in d["budgets"] if b.get("level") == "near"]
+    lines.append(f"- 行数の目安を超えた文書：{len(over)} 件・目安の 2 割以内の超過 {len(near)} 件")
+    ao = d.get("agents_md_not_loaded_by_claude", [])
+    if ao:
+        lines.append(f"- Claude Code が読み込まない AGENTS.md：{len(ao)} 件 {ao[:max_list]}"
+                     "（CLAUDE.md が無いか、`@AGENTS.md` で読み込んでいない）")
+    hs = d["hops_summary"]
+    lines.append(f"- 規則の本文：{hs['rule_docs_total']} 件。どこからも読まれない {len(hs['rule_docs_unreachable'])} 件・"
+                 f"リンクを {hs['max_hops_budget']} 回より多くたどる {len(hs['rule_docs_far'])} 件")
+    dead = [x["path"] for x in d["rules_paths"] if x["dead"]]
+    lines.append(f"- `paths:` が 1 つのファイルにも一致しない rules：{len(dead)} 件 {dead[:max_list]}")
+    lines.append(f"- リンク切れ・読み込み先が無い import：{len(d['broken_links'])} 件")
+    lines.append(f"- 曖昧な語が多い文書（100 行あたり）：" +
+                 ", ".join(f"{a['path']}（{a['per_100_lines']}）" for a in c["ambiguous"][:5]))
+    ri = c["rule_ids"]
+    lines.append(f"- 規則 ID：{ri['total']} 種類・定義の形 {ri['defined']}・必須の印 {len(ri['must'])}・"
+                 f"複数ファイルで定義 {len(ri['multi_defined'])}")
+    g = e["gates"]
+    lines.append(f"- ゲート：{g['total']} 件。テストからだけ参照 {len(g['referenced_via_tests_only'])} 件・"
+                 f"どこからも参照されていない {len(g['unreferenced'])} 件 {g['unreferenced'][:max_list]}")
+    dc = e.get("done_command", {})
+    cmds = [f"`{c['cmd']}`（定義 {'あり' if c['target_defined'] else ('不明' if c['target_defined'] is None else 'なし')}・"
+            f"CI {'あり' if c['in_ci'] else 'なし'}）" for c in dc.get("from_entry_docs", [])[:8]]
+    lines.append(f"- エントリーポイントの文書が指示するコマンド：{', '.join(cmds) or 'なし'}")
+    gt = dc.get("gate_like_targets", {})
+    lines.append("- 検査らしいタスクのターゲット：" + ("; ".join(f"{f}: {', '.join(ts[:8])}" for f, ts in gt.items()) or "なし"))
+    fm = e["fix_messages"]
+    lines.append(f"- 失敗メッセージに直し方の語があるゲート：{fm['with_fix_words']} / {fm['gates']}")
+    ci = e["ci"]
+    lines.append(f"- CI の定義：{', '.join(ci['definitions']) or 'なし'}。リモート：{', '.join(ci['remote_hosts']) or 'なし'}。"
+                 f"不整合：{'; '.join(ci['platform_mismatch']) or 'なし'}")
+    gh = e["git_hooks"]
+    lines.append(f"- git hooks：定義 {gh['defined'] or 'なし'}・この手元でのインストール {gh['installed'] or '－'}")
+    cs = e["claude_settings"]
+    blocked = {True: "無効", False: "有効", None: "不明"}[cs["hooks_blocked"]]
+    lines.append(f"- Claude Code の hooks：{len(cs['hooks'])} 件（この環境では {blocked}。根拠：{cs['hooks_blocked_basis']}）。"
+                 f"hooks の外でも実行されないもの {len(cs['hook_only'])} 件。deny {cs['deny_count']} 件")
+    mc = e["must_coverage"]
+    lines.append(f"- 必須の規則のうちゲートで ID が参照されているもの：{mc['with_gate_reference']} / {mc['must_total']}（推定）")
+    n = r["measure"]["nfr"]
+    lines.append(f"- 非機能要件の記述：{n['spec_mentions_total']} 行（数値と単位があるものの割合 {n['measurable_ratio']}）")
+    lines.append("- 非機能要件のコード上の形跡：" +
+                 ", ".join(f"{k} {len(v)}" for k, v in n["code_evidence"].items()))
+    det = [f"{s['name']}（{s.get('detect_count', '-')} 件）" for s in r["stacks"].values() if s.get("detected")]
+    lines.append(f"- 検出したスタック：{', '.join(det)}")
+    lines.append(f"- 見つかった言語：{', '.join(r.get('languages', {}))}。パックの無いもの：{', '.join(r.get('unpacked_languages', [])) or 'なし'}")
+    lines.append(f"- 目的の指定：{', '.join(r.get('purposes') or []) or 'なし（目的に合わない期待も ○ で出る。目的を判定して --purpose で指定すると N/A になる）'}")
+    return "\n".join(lines)
+
+
+def render(result: dict, max_list: int) -> str:
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    meta = result["meta"]
+    return (tpl.replace("{{repo_name}}", Path(meta["repo"]).name)
+            .replace("{{repo_path}}", meta["repo"])
+            .replace("{{commit}}", meta.get("commit") or "不明")
+            .replace("{{date}}", dt.date.today().isoformat())
+            .replace("{{modes}}", "quick")
+            .replace("{{config}}", meta["config"])
+            .replace("{{matrix_rows}}", _rows(result))
+            .replace("{{machine_summary}}", _summary(result, max_list)))

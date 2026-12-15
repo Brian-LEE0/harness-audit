@@ -1,0 +1,77 @@
+# Kubernetes の設定（Helm チャート・kustomize・helmfile・timoni・GitOps）のパック。書式は packs/README.md を参照。
+
+[pack]
+id = "kubernetes"
+name = "Kubernetes・Helm"
+langs = ["helm", "kustomize"]
+detect = ["**/Chart.yaml", "**/kustomization.yaml", "**/kustomization.yml", "**/helmfile.yaml", "**/helmfile.yaml.gotmpl", "**/timoni.cue", "**/cue.mod/module.cue"]
+
+[[expect]]
+id = "k8s-lint"
+stage = "enforce"
+concern = "structure"
+what = "チャートとマニフェストの書式を CI で検査している（helm lint・chart-testing の ct lint・kustomize build）"
+files = ["ct.yaml", ".github/ct.yaml", "**/ct.yaml"]
+text = ['helm\s+lint', 'ct\s+lint', 're:chart-testing-action', 'kustomize\s+build', 'kubectl\s+kustomize', 'timoni\s+(mod\s+)?vet', 'helmfile\s+lint']
+
+[[expect]]
+id = "k8s-schema"
+stage = "enforce"
+concern = "structure"
+what = "描画したマニフェストを API のスキーマで検査している（kubeconform・kubeval・datree）"
+text = ['kubeconform', 'kubeval', 'datree', 'kubectl\s+apply[^\n]*--dry-run=server']
+
+[[expect]]
+id = "k8s-policy"
+stage = "enforce"
+concern = "availability"
+what = "危険な設定（root での実行・リソースの上限の無いコンテナ・latest タグ）を方針の検査で止めている（kube-linter・Polaris・Kyverno・conftest・checkov）"
+files = [".kube-linter.yaml", ".kube-linter.yml", "polaris.yaml", ".polaris.yaml"]
+text = ['kube-linter', 'polaris', 'kyverno', 'conftest', 'checkov', 'kube-score', 'trivy\s+config']
+
+[[expect]]
+id = "k8s-resources"
+stage = "define"
+concern = "availability"
+what = "コンテナに requests と limits、readiness・liveness の probe を書いている"
+scope = "code"
+text = ['re:(?m)^\s*limits\s*:\s*$', 'readinessProbe\s*:', 'livenessProbe\s*:', 'startupProbe\s*:']
+
+[[expect]]
+id = "k8s-pdb"
+stage = "define"
+concern = "availability"
+what = "止められない workload に PodDisruptionBudget と複数のレプリカ（または HPA）がある"
+scope = "code"
+text = ['kind:\s*PodDisruptionBudget', 'kind:\s*HorizontalPodAutoscaler', 'topologySpreadConstraints\s*:']
+
+[[expect]]
+id = "k8s-chart-test"
+stage = "enforce"
+concern = "testing"
+what = "チャートの描画結果をテストしている（helm-unittest・ct install・スナップショット）"
+files = ["**/tests/*_test.yaml", "**/tests/__snapshot__/*"]
+text = ['helm-unittest', 'helm\s+unittest', 'ct\s+install', 'helm\s+test']
+
+[[expect]]
+id = "k8s-deploy-guard"
+stage = "enforce"
+concern = "security-ops"
+what = "クラスタへの直接の反映・削除（kubectl apply・delete、helm upgrade・uninstall）を permissions.deny で拒否している"
+purposes = ["k8s-config", "web-service", "api"]
+text = ['re:Bash\((kubectl (apply|delete|replace|patch|scale)|helm (install|upgrade|uninstall|delete|rollback)|helmfile (apply|sync|destroy))']
+
+[[expect]]
+id = "k8s-gitops"
+stage = "start"
+concern = "security-ops"
+what = "反映を GitOps（Argo CD・Flux）か 1 つのコマンドにまとめ、手で kubectl を打たずに済むようにしている"
+purposes = ["k8s-config", "web-service", "api"]
+scope = "code"
+text = ['argoproj\.io/', 'kustomize\.toolkit\.fluxcd\.io', 'helm\.toolkit\.fluxcd\.io', 'source\.toolkit\.fluxcd\.io']
+
+[[probe]]
+id = "k8s-new-service"
+concern = "availability"
+question = "このリポジトリで新しいサービスのマニフェスト（またはチャートの値）を追加するとき、どこに置き、requests・limits・probe・PodDisruptionBudget をどう決め、どの手順でクラスタに反映しますか。"
+answer_hint = "置き場所（base と overlays・values のファイル）・必須の設定・反映の手順（GitOps など）"

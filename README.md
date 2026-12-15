@@ -1,0 +1,115 @@
+# harness-audit
+
+A Claude Code skill that answers one question about a repository:
+
+> **Will a fresh Claude Code session, starting with no prior context, find the same rules, interpret them the same way, and produce the same quality of work every time?**
+
+The "harness" is everything a repository gives an AI agent to read, follow, and be stopped by: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, skills, agents, permission settings, git hooks, CI gates, specs, and templates. Having these files is only the starting point. If a rule is hard to find, open to interpretation, or written in two places with different values, results drift from session to session. This skill scores that drift.
+
+It does two things:
+
+1. **Audit** an existing harness and produce an evidence-backed scorecard (`file:line`) with 3–5 prioritized recommendations.
+2. **Build** a harness where none exists. It first decides what the repository is for (web service, API, library, data pipeline, IaC, and 9 more types), then creates a harness and system specs that fit that purpose.
+
+> The skill's instructions and reference files are written in **Japanese**. Claude reads them in any language, and you can talk to it in English, Japanese, or Korean.
+
+## How it scores
+
+Each relevant area is scored 0–5 across **5 stages**:
+
+| Stage | Question |
+|---|---|
+| ① Written down | Are the rules and specs documented in statements you can check yes/no? |
+| ② Reachable | Is there one entry document, with a path from it to every rule? |
+| ③ Loaded | Are the rules that matter always loaded into context, within a line budget? |
+| ④ Enforced | Does a gate actually stop violations, and has anyone tried to break it? |
+| ⑤ Measured | Is compliance counted, so drift gets noticed? |
+
+…and **6 clarity attributes**: easy to find, checkable, one source of truth, no contradictions, predictable structure, has examples.
+
+Every judgment criterion comes with pass / fail / borderline examples, so scores stay consistent without rigid rules. Cells that don't apply to the repository's purpose are marked "–" with a reason instead of being forced into a score.
+
+It also checks non-functional requirements (SLA / SLO / SLI, availability, data freshness): are they written as numbers with units, and can they be traced into code (timeouts, alerts, SLO definitions)?
+
+If your organization blocks repository hooks (`allowManagedHooksOnly`), the skill looks for enforcement elsewhere: a verify command, `permissions.deny`, git hooks, and CI.
+
+## Modes
+
+| Mode | What it does | Cost |
+|---|---|---|
+| `quick` (default) | Static inventory, gates, metrics, and a draft scorecard. Never modifies the target | Low |
+| `spec` | Checks that non-functional requirements are measurable and traceable to code | Medium |
+| `probe` | Asks N fresh `claude -p` sessions the same questions; measures accuracy and agreement, with and without the harness | Medium (shows the cost cap and asks first) |
+| `task` | Has N fresh sessions solve a task in a copy of the repo; measures gate pass rate | High (shows the cost cap and asks first) |
+| `build` | Golden path: measure → decide purpose → settle specs → entry doc and gates → re-measure | Medium |
+
+## Install
+
+### Option 1: plugin marketplace (recommended)
+
+In Claude Code:
+
+```
+/plugin marketplace add Brian-LEE0/harness-audit
+/plugin install harness-audit@harness-audit
+```
+
+### Option 2: copy the skill folder
+
+macOS / Linux:
+
+```bash
+git clone https://github.com/Brian-LEE0/harness-audit.git
+mkdir -p ~/.claude/skills
+cp -r harness-audit/skills/harness-audit ~/.claude/skills/
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/Brian-LEE0/harness-audit.git; New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse harness-audit\skills\harness-audit "$HOME\.claude\skills\"
+```
+
+To install for one project only, copy it into `<project>/.claude/skills/` instead.
+
+### Requirements
+
+- Python 3.11 or later (the scripts use only the standard library)
+- git
+- For `probe` / `task`: the `claude` CLI, logged in (`claude auth status` should show `"loggedIn": true`). If your organization sets a minimum CLI version, update first (`claude update`).
+
+## Usage
+
+Just ask Claude Code. For example:
+
+- "Audit the harness in this repo. Will new sessions produce the same quality?"
+- "Check whether our CLAUDE.md and rules actually work. Hooks are disabled by org policy."
+- "I want to set up a harness from scratch for a dbt pipeline that runs every morning."
+- 「このリポジトリのハーネスを評価して」
+- 「하네스 품질 검사해줘」
+
+You can also run the static check directly:
+
+```bash
+python ~/.claude/skills/harness-audit/scripts/audit.py quick <path-to-repo>
+```
+
+## Repository layout
+
+```
+.claude-plugin/marketplace.json   Plugin catalog for /plugin marketplace add
+skills/harness-audit/
+├── SKILL.md                      What Claude reads first
+├── README.md                     Folder guide for humans (Japanese)
+├── references/                   Scoring model, modes, per-concern criteria, per-stack notes, build guides
+├── packs/*.toml                  What each stack is expected to have (searched by the scripts)
+├── assets/                       Golden-path templates, system-spec templates, report template
+├── scripts/                      audit.py (quick), probe_run.py, task_run.py
+└── evals/                        Test prompts used to evaluate the skill
+```
+
+## Evaluation
+
+On 6 tasks (4 audits, 2 builds) run with and without the skill and graded by 3 grader agents, the pass rate was 92% with the skill and 54% without. On content-only checks the gap was 25 points. Runs took 64% more time and 43% more tokens. Each condition was run once, so variance has not been measured yet.
+
+Generality was checked on 10 public repositories (Go, Java, .NET, Rust, TypeScript, dbt, Terraform, Helm, docs-only). Stack misdetections went from 8 to 0.
