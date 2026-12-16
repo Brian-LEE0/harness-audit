@@ -8,7 +8,7 @@ The "harness" is everything a repository gives an AI agent to read, follow, and 
 
 It does two things:
 
-1. **Audit** an existing harness and produce an evidence-backed scorecard (`file:line`) with 3–5 prioritized recommendations.
+1. **Audit** an existing harness: first hunt for verified defects (instruction files checked against code, gates tested by injecting violations into a copy, rules checked against linter configs), then produce an evidence-backed scorecard (`file:line`) with 3–5 prioritized recommendations.
 2. **Build** a harness where none exists. It first decides what the repository is for (web service, API, library, data pipeline, IaC, and 9 more types), then creates a harness and system specs that fit that purpose.
 
 > The skill's instructions and reference files are written in **Japanese**. Claude reads them in any language, and you can talk to it in English, Japanese, or Korean.

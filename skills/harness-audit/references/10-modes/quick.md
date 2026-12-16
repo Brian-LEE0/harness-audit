@@ -32,7 +32,7 @@ python <スキル>/scripts/audit.py quick <対象リポジトリ> --out <作業�
 | `clarity.examples` | 規則文書ごとの例の数 | ① |
 | `enforcement.gates` | ゲートのスクリプトと、どこから呼ばれているか。呼ばれていないものは `unreferenced` | ④ |
 | `enforcement.ci` | CI の定義と、リモートの種類との整合 | ④ |
-| `enforcement.git_hooks` | git hooks の定義と、この手元でインストール済みか | ④ |
+| `enforcement.git_hooks` | git hooks の定義と、この手元でインストール済みか。pre-commit は種類（`pre-commit`・`commit-msg`・`pre-push` など）ごとに `pre_commit_installed_types` で示す。`pre_commit_stages_not_installed_by_default` に出た種類は、フックの `stages` にあるのに `default_install_hook_types` に無いので、`pre-commit install -t <種類>` を別に実行しない限り動かない | ④ |
 | `enforcement.claude_settings` | `permissions` と `hooks`、管理設定で hooks が無効か | ④ |
 | `enforcement.must_coverage` | 必須の規則のうち、ID がゲート・CI・台帳のセンサー欄に出てくるものの割合（推定） | ④⑤ |
 | `enforcement.fix_messages` | 失敗メッセージに直し方を書いているゲートの割合（推定） | ④ |
@@ -86,18 +86,21 @@ ID が出てくるだけで実際には検査していない、ということ�
 
 ### ゲートに違反を入れて確かめる
 
-スクリプトは、ゲートが定義され、どこから呼ばれているかまでしか分からない。違反を止めるかは、実行してみないと分からない。対象をスクラッチパッドにコピーし（対象そのものには何も入れない）、重要なゲートごとに違反を 1 つ入れて、CI と同じ形で実行する。入れる違反の例：gitignore された `.env` に秘密情報の形の文字列、大きなファイル、規則に反するコミットメッセージ、層をまたぐ import。止まったか、止まりすぎたか（違反でないものまで止めたか）を記録する。
+スクリプトは、ゲートが定義され、どこから呼ばれているかまでしか分からない。違反を止めるかは、実行してみないと分からない。対象をスクラッチパッドにコピーし（対象そのものには何も入れない）、ゲートごとに違反を 1 つ入れて、CI と同じ形で実行する。入れる違反の例：gitignore された `.env` に秘密情報の形の文字列、大きなファイル、規則に反するコミットメッセージ、層をまたぐ import。止まったか、止まりすぎたか（違反でないものまで止めたか）を記録する。
+
+入れる前に、各ゲートの定義を引数まで読む。pre-commit のフックやラッパーのスクリプトには、引数が無いと実際には何も検査しないものがある。`check-merge-conflict` は `--assume-in-merge` が無いとマージ中しか検査せず、`check-added-large-files` は `--enforce-all` が無いと `--all-files` で既存のファイルを見ない。フックを自前のスクリプト（`tools/scripts/*.py` など）から呼んでいるときは、そのスクリプトが渡す引数を読む。
 
 時間が限られるなら、秘密情報・本番の操作・完了の定義のコマンドに関わるゲートから確かめる。確かめていないゲートの④は 3 点前後までにし、根拠に「違反を入れて確かめていない」と書く。
 
 #### 判定例
 - 合格：コピーで `src/api/` から `src/infra/db.py` を直接 import する 1 行を入れ、`task verify` を実行したら `check_layers.py` が `[ARCH-002]` で失敗し、直し方も出た → ④の「検出する」は合格。入れた違反と出たメッセージを付録に書く。
 - 不合格：コピーで 6 MB のファイルを入れて `pre-commit run --all-files` を実行したら、`check-added-large-files` が何も言わなかった（`--enforce-all` が無く、`--all-files` では既存のファイルを見ない）→ 不合格。定義を読んだだけで付けた点を下げる。
+- 不合格：衛生検査のスクリプトが `check-merge-conflict` を引数なしで呼んでいる。コピーのファイルに `<<<<<<< HEAD` の行を入れて完了の定義のコマンドを実行したら通った → 不合格。この検査は通常のコミットでは一度も動かない。確かめた欠陥の一覧に、スクリプトの該当行と一緒に書く。
 - 境界：コミットメッセージの検査は `commit-msg` の hook で、CI には同じ検査が無い。コピーで `git commit -m "fix"` を実行したら止まった → 手元で hook を入れた人のコミットは止まるが、入れていない人と CI では止まらない。④は 2〜3 点にし、CI でも同じ検査をする案を書くことが多い。
 
 ## 4. 採点する
 
-`report-draft.md` の採点表に、点と根拠を書き込む。手順は SKILL.md の手順 3〜4。
+`report-draft.md` の採点表に、点と根拠を書き込む。手順は SKILL.md の手順 3〜5。
 
 ### ハーネスがほとんど無いとき
 

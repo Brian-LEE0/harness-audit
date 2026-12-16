@@ -251,9 +251,25 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
         gh["defined"].append("pre-commit")
         pc = text_of(repo, ".pre-commit-config.yaml") or ""
         m = re.search(r"default_install_hook_types\s*:\s*\[([^\]]*)\]", pc)
-        gh["pre_commit_hook_types"] = [t.strip() for t in m.group(1).split(",")] if m else ["pre-commit"]
-        hook = Path(repo.root, git_dir or ".git", "hooks", "pre-commit")
-        gh["installed"]["pre-commit"] = hook.is_file() and "pre-commit" in hook.read_text(errors="ignore")
+        types = [t.strip().strip("'\"") for t in m.group(1).split(",") if t.strip()] if m else ["pre-commit"]
+        gh["pre_commit_hook_types"] = types
+        # フックごとの stages。古い名前（commit・push）は今の名前に読み替える
+        old = {"commit": "pre-commit", "push": "pre-push", "merge-commit": "pre-merge-commit"}
+        staged = set()
+        for sm in re.finditer(r"(?<![\w-])stages\s*:\s*\[([^\]]*)\]", pc):
+            staged |= {old.get(s.strip().strip("'\""), s.strip().strip("'\""))
+                       for s in sm.group(1).split(",") if s.strip()}
+        staged.discard("manual")
+        gh["pre_commit_stages"] = sorted(staged)
+        # stages にあるのに default_install_hook_types に無い種類は、`pre-commit install -t` を
+        # 別に実行しない限り動かない
+        gh["pre_commit_stages_not_installed_by_default"] = sorted(staged - set(types))
+        per_type = {}
+        for t in sorted(set(types) | staged):
+            hook = Path(repo.root, git_dir or ".git", "hooks", t)
+            per_type[t] = hook.is_file() and "pre-commit" in hook.read_text(errors="ignore")
+        gh["pre_commit_installed_types"] = per_type
+        gh["installed"]["pre-commit"] = per_type.get("pre-commit", False)
     # scripts/pre-commit のような置き場所と、package.json の install-hooks などでの導入
     loose_hooks = [f for f in repo.files if f.rsplit("/", 1)[-1] in ("pre-commit", "commit-msg", "pre-push")
                    and not f.startswith((".githooks/", ".husky/", ".git/"))]

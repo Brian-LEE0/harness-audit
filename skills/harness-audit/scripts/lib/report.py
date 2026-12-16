@@ -87,6 +87,11 @@ def _summary(r: dict, max_list: int) -> str:
                  f"不整合：{'; '.join(ci['platform_mismatch']) or 'なし'}")
     gh = e["git_hooks"]
     lines.append(f"- git hooks：定義 {gh['defined'] or 'なし'}・この手元でのインストール {gh['installed'] or '－'}")
+    if gh.get("pre_commit_installed_types"):
+        lines.append(f"- pre-commit の種類ごとのインストール：{gh['pre_commit_installed_types']}")
+    if gh.get("pre_commit_stages_not_installed_by_default"):
+        lines.append("- stages にあるが default_install_hook_types に無い種類（`pre-commit install -t` を別に実行しないと動かない）："
+                     f"{gh['pre_commit_stages_not_installed_by_default']}")
     cs = e["claude_settings"]
     blocked = {True: "無効", False: "有効", None: "不明"}[cs["hooks_blocked"]]
     lines.append(f"- Claude Code の hooks：{len(cs['hooks'])} 件（この環境では {blocked}。根拠：{cs['hooks_blocked_basis']}）。"
