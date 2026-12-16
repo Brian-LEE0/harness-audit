@@ -15,6 +15,23 @@ ENTRY_ALT = [
 RULE_DIR_RE = re.compile(r"(^|/)([\w.-]*(rules|conventions|guidelines|standards|policies)[\w.-]*)/", re.I)
 
 
+def _split_commas(s: str) -> list[str]:
+    """`{}` と `[]` の外のカンマだけで分ける。`src/**/*.{ts,tsx}` を 2 つに割らない。"""
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth = max(0, depth - 1)
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
 def parse_frontmatter(text: str) -> dict:
     """先頭の YAML フロントマターから、単純なキーと `paths`/`globs` のリストだけを取り出す。"""
     if not text.startswith("---"):
@@ -31,10 +48,10 @@ def parse_frontmatter(text: str) -> dict:
         if m:
             key, val = m.group(1), m.group(2).strip()
             if val.startswith("[") and val.endswith("]"):
-                out[key] = [v.strip().strip("'\"") for v in val[1:-1].split(",") if v.strip()]
+                out[key] = [v.strip().strip("'\"") for v in _split_commas(val[1:-1]) if v.strip()]
             elif val:
                 v = val.strip("'\"")
-                out[key] = [s.strip() for s in v.split(",")] if key in ("paths", "globs") else v
+                out[key] = [s.strip() for s in _split_commas(v)] if key in ("paths", "globs") else v
             else:
                 out[key] = []
             continue

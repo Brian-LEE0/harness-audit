@@ -18,17 +18,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from lib.claude_run import copy_repo, parse_sources, preflight, run_claude  # noqa: E402
+from lib.claude_run import copy_repo, cost_stats, has_harness, parse_sources, preflight, run_claude  # noqa: E402
 
 INSTRUCTION = (
     "\n\n---\nこのリポジトリの中のファイルだけを根拠に答えてください。ファイルは編集しないでください。"
     "答えの最後の行に、根拠にしたファイルのパスをカンマ区切りで `SOURCES: path1, path2` の形で書いてください。"
 )
-
-
-def _has_harness(repo: Path) -> bool:
-    return any((repo / n).exists() for n in ("AGENTS.md", "CLAUDE.md", ".claude", ".cursor", "GEMINI.md")) or \
-        (repo / ".github" / "copilot-instructions.md").exists()
 
 
 def main() -> int:
@@ -54,7 +49,7 @@ def main() -> int:
         return 2
     probes = tomllib.loads(Path(a.probes).read_text(encoding="utf-8")).get("probe", [])
     conds = ["harness"] + (["ablated"] if a.ablate else [])
-    if a.ablate and not _has_harness(repo):
+    if a.ablate and not has_harness(repo):
         print("ハーネスのファイルが無いので、--ablate の条件は「あり」と同じになる。--ablate を外して実行する。", file=sys.stderr)
         conds = ["harness"]
     runs = len(probes) * a.n * len(conds)
@@ -113,7 +108,6 @@ def main() -> int:
                  "canonical_files": p.get("canonical_files", []), "runs": {}}
         for c in conds:
             rs = [r for pid, cc, _, r in results if pid == p["id"] and cc == c]
-            costs = [r["cost_usd"] for r in rs if r["cost_usd"] is not None]
             ok = [r for r in rs if not r["is_error"]]
             entry["runs"][c] = {
                 "answers": [r["answer"] for r in ok],
@@ -121,7 +115,7 @@ def main() -> int:
                 "canonical_in_sources": sum(r["canonical_in_sources"] for r in rs),
                 "canonical_read": sum(r["canonical_read"] for r in rs),
                 "errors": sum(r["is_error"] for r in rs),
-                "mean_cost_usd": round(sum(costs) / len(costs), 4) if costs else None,
+                **cost_stats(rs),
                 "mean_turns": round(sum(r["num_turns"] or 0 for r in rs) / len(rs), 1) if rs else None,
             }
         summary["probes"].append(entry)

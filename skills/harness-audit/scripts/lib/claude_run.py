@@ -30,6 +30,30 @@ HARNESS_DIRS = {".claude", ".cursor"}
 HARNESS_FILES = {".github/copilot-instructions.md"}
 
 
+def has_harness(repo: Path) -> bool:
+    """--ablate で消すものが 1 つでもあるか。無ければ「あり」と「なし」は同じ条件になる。"""
+    return any((repo / n).exists() for n in HARNESS_NAMES | HARNESS_DIRS | HARNESS_FILES)
+
+
+def cost_stats(rs: list[dict]) -> dict:
+    """費用とトークン数の集計。ばらつきが大きいので中央値を主に使う（probe.md）。"""
+    import statistics
+
+    def med(key: str):
+        vals = [r[key] for r in rs if r.get(key) is not None]
+        return round(statistics.median(vals), 4) if vals else None
+
+    costs = [r["cost_usd"] for r in rs if r.get("cost_usd") is not None]
+    return {
+        "median_cost_usd": med("cost_usd"),
+        "mean_cost_usd": round(sum(costs) / len(costs), 4) if costs else None,
+        "total_cost_usd": round(sum(costs), 4) if costs else None,
+        "runs_without_cost": len(rs) - len(costs),
+        "median_input_tokens": med("input_tokens"),
+        "median_output_tokens": med("output_tokens"),
+    }
+
+
 def copy_repo(src: Path, dst: Path, ablate: bool) -> list[str]:
     """Copy src to dst. With ablate, remove the harness and return what was removed."""
     if dst.exists():
@@ -96,7 +120,9 @@ def claude_exe() -> str:
 def run_claude(prompt: str, cwd: Path, *, model: str | None, budget_usd: float, allowed_tools: list[str] | None,
                permission_mode: str | None, timeout_s: int) -> dict:
     """Run one fresh `claude -p` session and summarise its stream-json output."""
-    cmd = [claude_exe(), "-p", prompt, "--output-format", "stream-json", "--verbose",
+    # 質問は引数ではなく標準入力で渡す。Windows の npm 版（claude.cmd）は cmd.exe を経由するので、
+    # 引数に改行があると最初の行より後が捨てられる
+    cmd = [claude_exe(), "-p", "--output-format", "stream-json", "--verbose",
            "--setting-sources", "project,local", "--no-session-persistence", "--max-budget-usd", str(budget_usd)]
     if model:
         cmd += ["--model", model]
@@ -106,11 +132,14 @@ def run_claude(prompt: str, cwd: Path, *, model: str | None, budget_usd: float, 
         cmd += ["--permission-mode", permission_mode]
     t0 = time.time()
     try:
-        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout_s)
+        proc = subprocess.run(cmd, cwd=cwd, input=prompt, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout_s)
         out, err, code = proc.stdout, proc.stderr, proc.returncode
     except subprocess.TimeoutExpired as e:
-        out, err, code = (e.stdout or "") if isinstance(e.stdout, str) else "", "timeout", -1
+        # TimeoutExpired.stdout は text=True でも bytes のことがある。途中までの出力（費用を含む）を捨てない
+        raw = e.stdout or b""
+        out = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
+        err, code = "timeout", -1
     res: dict = {"exit_code": code, "seconds": round(time.time() - t0, 1), "answer": "", "cost_usd": None,
                  "num_turns": None, "is_error": code != 0, "files_read": [], "tools": {}, "stderr_tail": err[-2000:]}
     for line in out.splitlines():
@@ -131,6 +160,9 @@ def run_claude(prompt: str, cwd: Path, *, model: str | None, budget_usd: float, 
             res["answer"] = ev.get("result") or ""
             res["cost_usd"] = ev.get("total_cost_usd")
             res["num_turns"] = ev.get("num_turns")
+            u = ev.get("usage") or {}
+            res["input_tokens"] = u.get("input_tokens")
+            res["output_tokens"] = u.get("output_tokens")
             res["is_error"] = bool(ev.get("is_error")) or code != 0
     return res
 

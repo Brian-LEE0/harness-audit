@@ -49,6 +49,10 @@ def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
     purposes = purpose or list((cfg.get("purpose") or {}).get("kind") or [])
     if isinstance(purposes, str):
         purposes = [purposes]
+    # 打ち間違えた目的を黙って受け取ると、その目的に当てはまらない期待がすべて N/A になる
+    unknown = sorted(set(purposes) - packs.known_purposes())
+    if unknown:
+        raise SystemExit(f"目的の ID が分からない：{', '.join(unknown)}。使える ID：{', '.join(sorted(packs.known_purposes()))}")
     declared = list((cfg.get("stacks") or {}).get("declared") or [])
     stacks = packs.analyze(repo, gate_files, spec_files, purposes, declared)
     langs = packs.languages(repo)
@@ -80,7 +84,8 @@ def main() -> int:
     q.add_argument("--out", type=Path, required=True)
     q.add_argument("--config", type=Path)
     q.add_argument("--max-list", type=int, default=30)
-    q.add_argument("--print", dest="print_key", help="result.json の一部だけを表示する（例：enforcement.done_command）")
+    q.add_argument("--print", dest="print_key", help="result.json の一部だけを表示する（例：enforcement.done_command）。"
+                   "監査は毎回やり直し、--out のファイルも書き直す")
     q.add_argument("--purpose", action="append", help="リポジトリの目的（web-service・iac-module など。複数可）。"
                    "指定すると、目的に当てはまらない期待を N/A にする")
     args = ap.parse_args()
@@ -97,7 +102,10 @@ def main() -> int:
     if args.print_key:
         node = result
         for k in args.print_key.split("."):
-            node = node.get(k) if isinstance(node, dict) else None
+            if not isinstance(node, dict) or k not in node:
+                print(f"result.json に {args.print_key} が無い（{k} で止まった）", file=sys.stderr)
+                return 1
+            node = node[k]
         print(json.dumps(node, ensure_ascii=False, indent=2))
         return 0
     print(report._summary(result, args.max_list))

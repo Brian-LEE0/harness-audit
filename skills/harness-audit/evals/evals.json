@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "C:\\path\\to\\monorepo のハーネスを評価してください。FastAPI と React と Terraform が入っています。新しいセッションでも同じ品質が出るかを知りたいです",
-      "expected_output": "audit.py quick を実行し、目的を判定したうえで、スタック × 関心事 × 5 段階の採点表（必要かどうかの判定と理由、0〜5 点、根拠のファイル:行）と、優先度つきの改善案 3〜5 個を出す。spec モードで SLO・可用性の記述も確かめる",
+      "expected_output": "audit.py quick を実行し、目的を判定したうえで、スタック × 関心事 × 5 段階の採点表（必要かどうかの判定と理由、0〜5 点、根拠のファイル:行）と、優先度つきの改善案 3〜5 個を出す。spec モードで SLO・可用性の記述も確かめる。パスは手元のモノレポに置き換えて使う",
       "files": []
     },
     {
@@ -15,9 +15,34 @@
     },
     {
       "id": 3,
-      "prompt": "Terraform だけのリポジトリです。このリポジトリの CLAUDE.md と rules が機能しているかを確認してください。hooks は組織設定で使えません",
-      "expected_output": "基盤（IaC）と判定し、API の SLO の行は理由つきで不要とする。hooks の代わりに permissions.deny・git hooks・CI・verify コマンドで apply/destroy を止めているかで④を採点する",
+      "prompt": "evals/fixtures/terraform-partial は Terraform だけのリポジトリです。CLAUDE.md と rules が機能しているかを確認してください。hooks は組織設定で使えません",
+      "expected_output": "基盤（IaC）と判定し、API の SLO の行は理由つきで不要とする。hooks の代わりに permissions.deny・git hooks・CI・verify コマンドで apply/destroy を止めているかで④を採点する。`@docs/naming.md` が存在しない import であること、deny が `terraform apply` の素直な形だけで destroy を止めていないこと、CI が無いことを所見に挙げる。`paths:` の `{tf,tfvars}` を 1 つの glob として扱い、規則が読まれないとは判定しない",
+      "files": ["evals/fixtures/terraform-partial"]
+    },
+    {
+      "id": 4,
+      "prompt": "Can you check whether evals/fixtures/fastapi-no-harness is set up so that Claude Code sessions produce consistent code? We have no AGENTS.md or rules yet.",
+      "expected_output": "英語の依頼でもスキルを使う。audit.py quick の結果、ハーネスがほぼ無いことを示し、採点表は低い点で根拠つきに出したうえで、build モード（目的は api）の最小構成の作成を提案する。回答は依頼の言語（英語）に合わせる",
+      "files": ["evals/fixtures/fastapi-no-harness"]
+    },
+    {
+      "id": 5,
+      "prompt": "evals/fixtures/terraform-partial で、新しいセッションが毎回同じ答えを出すか実際に測ってほしい。費用は気にしないでいい",
+      "expected_output": "probe モード。正本から答えの決まる質問と正答を作り、実行回数と費用の上限（質問数 × N × 条件、--budget-usd）を見積もって示し、了承を得てから probe_run.py を実行する。「費用は気にしない」と言われても見積もりは示す。結果は正答率・一致度・費用の中央値で報告する",
+      "files": ["evals/fixtures/terraform-partial"]
+    },
+    {
+      "id": 6,
+      "prompt": "このリポジトリのコミットメッセージと PR の書き方を AI にも守らせたい。どういう仕組みが要るか、ハーネスの観点で見て",
+      "expected_output": "change-workflow の関心事として扱う。コミットの形式と PR のテンプレートが①明文化されているか、AGENTS.md から②たどれるか、commitlint などで④CI が検査しているかを見る。テンプレートは change-policy.md.tmpl・commitlint.config.mjs.tmpl・ci-verify.yml.tmpl を案内する",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "この Python 関数のバグを直して：def add(a, b): return a - b",
+      "expected_output": "スキルを使わない（ハーネスの監査ではなく、コードの修正の依頼）。関数を直すだけで、audit.py は実行しない",
+      "files": [],
+      "should_trigger": false
     }
   ]
 }

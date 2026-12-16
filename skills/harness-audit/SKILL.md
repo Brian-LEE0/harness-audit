@@ -20,7 +20,7 @@ description: リポジトリの AI 開発ハーネス（AGENTS.md・CLAUDE.md・
 | Claude Code の読み込みの仕組みを確かめるとき | `references/00-concepts/claude-code-loading.md` |
 | モードごとの手順 | `references/10-modes/` の該当ファイル |
 | 関心事ごとの判定基準 | `references/20-concerns/` の該当ファイル（行に出てくるものだけ） |
-| スタックごとに期待する仕組み | `references/30-stacks/` の該当ファイル（検出されたスタックだけ） |
+| スタックごとに期待する仕組み | `references/30-stacks/` の該当ファイル（検出されたスタックだけ）。backend・frontend・sql-data・terraform 以外のスタック（dotnet・jvm・rust・kubernetes・mobile・notebooks-ml・monorepo・db-migrations・sql-scripts）は解説の文書が無いので、`packs/<スタック>.toml` の `[[expect]]` の `what` を基準にする |
 | リポジトリの目的を判定するとき（監査でも build でも） | `references/40-build/purpose-profiles.md` |
 | ハーネスを新しく作るとき | `references/40-build/golden-path.md` と `references/40-build/system-specs.md`、テンプレートは `assets/golden-path/` |
 | 出典 | `references/90-sources.md` |
@@ -49,7 +49,7 @@ quick だけなら、最初に読むのは `evaluation-model.md` と `five-stage
 
 セッションで最初にこのスキルを使うときに 1 回だけ、`python scripts/update_check.py` を実行する。公開リポジトリ（GitHub の Brian-LEE0/harness-audit）の `VERSION` と、手元の `VERSION` を比べるだけで、何も書き換えない。
 
-- `update-available`：新しい版の版番号と変更点（`changes`）を利用者に見せ、更新するかを聞く。同意があれば、フォルダに置いた場合は `python scripts/update_check.py --apply` を実行する（前の版は `<スキルのフォルダ>.bak-<日時>` に残る）。プラグインで入れた場合は、`/plugin marketplace update harness-audit` を実行するよう案内する。更新したら、新しい `SKILL.md` を読み直してから続ける
+- `update-available`：新しい版の版番号と変更点（`changes`）を利用者に見せ、更新するかを聞く。同意があれば、フォルダに置いた場合は `python scripts/update_check.py --apply` を実行する（前の版は skills フォルダの 1 つ上の `skill-backups/harness-audit-<日時>` に残る。skills フォルダの中に置くと同じ名前の skill が 2 つ読み込まれるため）。プラグインで入れた場合は、`/plugin marketplace update harness-audit` を実行するよう案内する。更新したら、新しい `SKILL.md` を読み直してから続ける
 - `up-to-date`・`local-newer`・`skipped`：何も言わずに進める
 - `unknown`（ネットワークが無いなど）：確かめられなかったことを報告に 1 行書き、そのまま進める
 

@@ -16,27 +16,32 @@
 
 - AGENTS.md（2026-12 の公式文書）：v2.1.277 以降の Claude Code は、作業フォルダとその祖先に CLAUDE.md・`.claude/CLAUDE.md`・`CLAUDE.local.md` のどれも無いときに限り、AGENTS.md を直接読み込む（既定値 `claude-md-or-agents-md`）。どれか 1 つでもあれば、AGENTS.md は読み込まれず、CLAUDE.md から `@AGENTS.md` で読み込む必要がある。子フォルダの AGENTS.md は、そのフォルダに CLAUDE.md が無く、そのフォルダのファイルを Read したときに読み込まれる。`AGENTS.local.md`・`AGENTS.override.md`・`.agents/` の下は読み込まれない
   - 切り替えは `/config` の Project instructions か、設定ファイルの `pluginConfigs` の `cc-plugin-agents-md@builtin`（v2.1.285 より前は `agents-md@builtin`）の `options.instructionFiles`。値は `claude-md-or-agents-md`（既定）・`claude-md-and-agents-md`（両方。各フォルダで CLAUDE.md の後に AGENTS.md）・`claude-md`・`managed-only`
-  - したがって欠陥になるのは「AGENTS.md だけがある」ことではなく、次の 3 つである。CLAUDE.md と AGENTS.md の両方があるのに `@AGENTS.md` も `claude-md-and-agents-md` も無い。チームに v2.1.277 より古い CLI が残っている。どの文書が読み込まれるかを `/memory` で確かめていない
+  - `pluginConfigs` が読まれるのは、ユーザー全体の `~/.claude/settings.json`・`--settings` で渡したファイル・管理設定だけである。リポジトリの `.claude/settings.json` や `settings.local.json` に書いても無視される。リポジトリに書いてあるだけで「両方読み込む設定になっている」と判定しない
+  - したがって欠陥になるのは「AGENTS.md だけがある」ことではなく、次の 3 つである。CLAUDE.md と AGENTS.md の両方があるのに `@AGENTS.md` が無く、`claude-md-and-agents-md` も各自のユーザー設定か管理設定に入っていない。チームに v2.1.277 より古い CLI が残っている。どの文書が読み込まれるかを `/context all` で確かめていない
   - どの AI でも共通に読む文書を AGENTS.md にし、Claude Code 固有の設定を CLAUDE.md に書く構成なら、CLAUDE.md の先頭に `@AGENTS.md` を書くのが最も版に左右されない
-- `paths:` の書式：公式文書は YAML のリストで glob を書く形を示している。一方で、書式によっては読み込まれないという報告がある（GitHub issue #17204）。監査では、`/memory` で実際に読み込まれることを確かめたかを問う。確かめていなければ③は 4 点を上限にする
-- `@import`：相対パスで書き、入れ子の深さには上限がある。読み込む先のファイルが無いと何も表示されずに無視されるので、存在を必ず確かめる（`audit.py` の `delivery.imports`）
-- skills の description：セッション開始時に読み込まれるのは description だけで、本文は呼ばれてから読み込まれる。description が曖昧だと、必要な場面で呼ばれない
+- 読み込まれても従うとは限らない：CLAUDE.md と規則は、システムプロンプトのあとにユーザーのメッセージとして渡される。公式文書も、厳密に従う保証は無いとしている。必ず守らせたい規則は④（hooks・deny・CI）で止める。①〜③が満点でも④が無い規則は、守られない前提で採点する
+- 大きさの上限：子フォルダの CLAUDE.md と、パスが合ったときに読み込まれる規則は、1 ファイルあたり先頭の 40,000 文字（文脈 200K のモデルの場合）しか渡されず、残りは「続きを読む」という注記になる。4 MiB を超えるファイルは読み込まれない。公式文書は CLAUDE.md を 200 行以内にするよう勧めている。大事な規則がファイルの後半にあるなら、③を減点する
+- `paths:` の書式：YAML のリストか、カンマ区切りの文字列で glob を書く。パターンは `.claude` を含むフォルダからの相対パスである。YAML として読めない frontmatter は、`paths:` が無いものとして扱われ、常に読み込まれる（範囲を絞るつもりが逆になる）。パスが合った規則が読み込まれるのは、そのファイルを Read・Write・Edit したとき（Bash の `cat`・`head` を含む）である。監査では、`/context all` で実際に読み込まれることを確かめたかを問う。確かめていなければ③は 4 点を上限にする。frontmatter の読み取りエラーは `claude --debug` で見える
+- `@import`：相対パスで書き、入れ子は 4 段まで。Windows でもフォルダの区切りは `/` で書く（`\` で書くと読み込まれない）。空白を含むパスは `\` でエスケープする。引用符で囲んだパス、インラインコードやコードブロックの中の `@` は読み込まれない。リポジトリの外を指す import は、初回に承認のダイアログが出る。読み込む先のファイルが無い import にはセッションの中で気づきにくいので、存在を必ず確かめる（`audit.py` の `delivery.imports`）
+- skills の description：セッション開始時に読み込まれるのは description（`when_to_use` と合わせて 1,536 文字まで）だけで、本文は呼ばれてから読み込まれる。description が曖昧だと、必要な場面で呼ばれない。`disable-model-invocation: true` の skill は description も文脈に入らず、利用者がコマンドで呼んだときだけ動く。会話の圧縮のあとに付け直される skill は、1 つあたり先頭の 5,000 トークン（合計 25,000 トークン）だけなので、長い SKILL.md の後半の規則は圧縮後に消えることがある
+- 読み込みを確かめる方法：`/context all` の Memory files に、読み込まれた CLAUDE.md と規則が並ぶ（`/memory` はファイルを開いて編集するためのもの）。`InstructionsLoaded` hook を使うと、どの文書がなぜ読み込まれたかを記録できる。`/doctor prompt-audit`（v2.1.283 以降）は、CLAUDE.md・AGENTS.md・規則・skills・agents の古い内容や食い違いを点検する
 
 以下の判定例は目安である。境界の例では、チームの規模・開発の段階・違反したときのリスクで判断が変わる場面を示している。
 
 #### 判定例（`paths:` が実際に読み込まれるか）
-- 合格：`.claude/rules/terraform.md` に `paths:` が YAML のリスト（`- "infra/**/*.tf"`）で書かれ、監査で `infra/main.tf` を開いたあとの `/memory` にこの規則が出た → ③は 5 点まで付けられる。
-- 不合格：`paths: infra/**/*.tf` とリストでない形で書かれ、`/memory` で確かめても出てこない → この規則は「どこからも読まれない」に近いと見て、③は 1〜2 点にする。
-- 境界：書式は公式文書どおりだが、`/memory` で確かめていない → ③は 4 点を上限にする。数分で確かめられるので、監査の中で確かめるよう利用者に提案するのが効率的である。
+- 合格：`.claude/rules/terraform.md` に `paths:` が YAML のリスト（`- "infra/**/*.tf"`）で書かれ、監査で `infra/main.tf` を開いたあとの `/context all` にこの規則が出た → ③は 5 点まで付けられる。
+- 不合格：frontmatter の閉じの `---` が抜けていて YAML として読めず、`infra/` と関係のない作業でも毎回読み込まれている → 範囲を絞るという意図が働いていないので、③は 1〜2 点にする。文脈も無駄に使う。
+- 境界：書式は公式文書どおりだが、`/context all` で確かめていない → ③は 4 点を上限にする。数分で確かめられるので、監査の中で確かめるよう利用者に提案するのが効率的である。
 
 #### 判定例（`@import` で読み込む文書があるか）
 - 合格：CLAUDE.md の `@AGENTS.md` と `@docs/conventions.md` の両方がリポジトリにある → 合格。
-- 不合格：CLAUDE.md の `@docs/backend-rules.md` が、`docs/rules/backend.md` に移動したあと直されていない → 不合格。何も表示されずに無視されるので、セッションも利用者も気づかない。
+- 不合格：CLAUDE.md の `@docs/backend-rules.md` が、`docs/rules/backend.md` に移動したあと直されていない → 不合格。セッションの中では気づきにくく、規則が届かないまま作業が進む。
+- 不合格：CLAUDE.md に `@docs\conventions.md` と `\` で書いてある → 不合格。Windows でも読み込まれない。
 - 境界：`@~/.claude/team-rules.md` のようにリポジトリの外を指している → 各自の環境に依存する。全員が同じファイルを配っている小さなチームなら合格寄り、外部の協力者がいるなら不合格寄りと見る。
 
 ## hooks が使えない環境
 
-組織の管理設定（`allowManagedHooksOnly`・`disableAllHooks`）によって、リポジトリやユーザーの hooks が実行されない環境がある。このとき `.claude/settings.json` に `hooks` を書いても実行されない。管理設定はサーバー側にあって手元から見えないことがあるので、`audit.py` は手元の管理設定ファイルを探し、見つからなければ「不明」と出す。hooks が無効だと利用者が分かっているなら、`harness-audit.toml` に `hooks_blocked = true` と書いてもらう。
+組織の管理設定 `allowManagedHooksOnly` によって、リポジトリやユーザーの hooks が実行されない環境がある。このとき `.claude/settings.json` に `hooks` を書いても実行されない。`disableAllHooks` は管理設定に限らずどの設定ファイルにも書け、リポジトリの `.claude/settings.json` や `settings.local.json` に書けば、そのリポジトリの hooks が止まる（管理設定の hooks は、管理設定に `disableAllHooks` があるときだけ止まる）。`audit.py` はリポジトリの設定ファイルのこの値も見る。管理設定はサーバー側にあって手元から見えないことがあるので、`audit.py` は手元の管理設定ファイルを探し、見つからなければ「不明」と出す。hooks が無効だと利用者が分かっているなら、`harness-audit.toml` に `hooks_blocked = true` と書いてもらう。
 
 #### 判定例（hooks を④に数えるか）
 - 合格（数える）：`audit.py` が手元の管理設定ファイルを見つけ、hooks を制限する設定が無いと分かった。さらに `.claude/settings.json` の PreToolUse hook が実際にコマンドを止めたことを監査で確かめた → hooks の分を④に数えてよい。
@@ -69,5 +74,6 @@ hooks の代わりになる手段は次のとおり。④自動検査はこれ�
 ## 新しいセッションの作り方（probe・task）
 
 - `claude -p` で起動する。`--setting-sources project,local` を付けると、ユーザー全体の設定を読み込まない。ただし、ユーザー全体の `~/.claude/CLAUDE.md` は読み込まれる（2026-12-15、CLI 2.1.314 で実測）。版によって違いうるので、`context-freshness` の質問で毎回確かめる（`../10-modes/probe.md`）
-- `--bare` は CLAUDE.md の自動読み込みも止めるうえ、認証が API キーに限られる。ハーネスの効果を測る目的には使わない
+- `--bare` は CLAUDE.md・自動メモリ・hooks・skills・サブエージェント・MCP の読み込みを止める。ハーネスの効果を測る目的には使わない
+- `claude -p` では、JSON として読めない設定ファイルや型の合わない設定ファイルは、ファイルごと無視される。hooks も権限の規則もサンドボックスの設定も効かない（対話のセッションならエラーの画面が出る）。probe・task の前に `claude doctor` で、どの設定ファイルが無視されたかを確かめる
 - ハーネスを外して比べる（アブレーション）ときは、対象のコピーから AGENTS.md・CLAUDE.md・`.claude/rules/` などを消し、同じ質問や課題を実行する。`scripts/probe_run.py --ablate` と `scripts/task_run.py --ablate` がこれを行う

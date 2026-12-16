@@ -22,7 +22,7 @@ python <スキル>/scripts/audit.py quick <対象リポジトリ> --out <作業�
 |---|---|---|
 | `inventory` | エントリーポイント・規則・skills・agents・設定・git hooks・CI・ゲートの一覧 | 全体 |
 | `delivery.always_loaded` | 常に読み込まれる文書と合計行数 | ③ |
-| `delivery.imports` | `@import` の一覧と、読み込む先が存在するか | ③ |
+| `delivery.imports` | `@import` の一覧と、読み込む先が存在するか。`backslash: true` は区切りが `\` で読み込まれない import、`too_deep: true` は 4 段を超えて読み込まれない import | ③ |
 | `delivery.rules_paths` | `.claude/rules` の `paths:` と、一致するファイルの数（0 件なら、その規則は読み込まれない） | ③ |
 | `delivery.hops` | 文書ごとに、エントリーポイントからリンクを何回たどれば開けるか。`null` はどこからも読まれない | ③ |
 | `delivery.budgets` | 行数の予算を超えた文書 | ③ |

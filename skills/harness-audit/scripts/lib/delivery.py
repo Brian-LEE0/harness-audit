@@ -9,6 +9,9 @@ from .fsutil import Repo, glob_match, line_count, line_no, text_of
 from .inventory import all_harness_docs
 
 IMPORT_RE = re.compile(r"(?m)(?:^|\s)@((?:\.{1,2}/|~/)?[\w.\-/]+\.(?:md|txt|toml|json|ya?ml))\b")
+# Claude Code reads imports with "/" only; a backslash path is never loaded, even on Windows
+IMPORT_BS_RE = re.compile(r"(?m)(?:^|\s)@((?:\.{1,2}[\\/]|~[\\/])?[\w.\-]+(?:[\\/][\w.\-]+)*\\[\w.\-\\/]*\.(?:md|txt|toml|json|ya?ml))\b")
+MAX_IMPORT_DEPTH = 4  # code.claude.com/docs/en/memory: imports nest up to four hops
 MDLINK_RE = re.compile(r"\[[^\]\n]*\]\(\s*<?([^)\s>#]+)(?:#[^)\s]*)?>?(?:\s+\"[^\"]*\")?\s*\)")
 TICK_RE = re.compile(r"`((?:\.{1,2}/)?[\w.\-]+(?:/[\w.\-]+)+\.(?:md|toml|ya?ml|json))`")
 CODE_FENCE_RE = re.compile(r"(?ms)^```.*?^```")
@@ -46,6 +49,9 @@ def edges_of(repo: Repo, src: str) -> dict:
             imports.append(r)
         elif not t.startswith("~"):
             missing.append({"kind": "import", "target": t, "line": line_no(text, m.start())})
+    for m in IMPORT_BS_RE.finditer(text):
+        missing.append({"kind": "import", "target": m.group(1), "line": line_no(text, m.start()),
+                        "backslash": True})
     for rx, kind in ((MDLINK_RE, "link"), (TICK_RE, "path")):
         for m in rx.finditer(text):
             t = m.group(1)
@@ -87,12 +93,18 @@ def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
         e = edges_of(repo, cur)
         for t in e["imports"]:
             import_rows.append({"from": cur, "to": t, "exists": True})
-            if t not in seen and depth < 5 and not t.endswith("/"):
+            if depth >= MAX_IMPORT_DEPTH:
+                import_rows[-1]["too_deep"] = True  # exists, but Claude Code stops before this hop
+                continue
+            if t not in seen and not t.endswith("/"):
                 seen.add(t)
                 queue.append((t, depth + 1))
         for mi in e["missing"]:
             if mi["kind"] == "import":
-                import_rows.append({"from": cur, "to": mi["target"], "exists": False, "line": mi["line"]})
+                row = {"from": cur, "to": mi["target"], "exists": False, "line": mi["line"]}
+                if mi.get("backslash"):
+                    row["backslash"] = True
+                import_rows.append(row)
     for r in inv["claude_rules"]:
         if not r["paths"]:
             always.append(r["path"])

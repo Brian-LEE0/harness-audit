@@ -1,0 +1,39 @@
+# 完了の定義のコマンドを CI でも実行する（GitHub Actions の例）。
+# 置き場所：.github/workflows/verify.yml
+# GitLab なら .gitlab-ci.yml に同じコマンドの job を書く。CI の定義はリモートの種類に合わせる。
+# ブランチ保護で、この job を必須のチェックにする。必須にしないとマージは止まらない。
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [{{main}}]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: {{20}}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # コミットメッセージの検査で、PR の最初のコミットまでたどるため
+      # {{言語の実行環境とツールを入れる（例：actions/setup-python・actions/setup-node・hashicorp/setup-terraform・arduino/setup-task）}}
+      - name: 完了の定義
+        run: {{task verify}}  # 手元と同じ 1 つのコマンドにする。CI にだけ別の検査を追加しない
+
+  # 変更の進め方（change-policy.md）でコミットメッセージの形式を決めた場合だけ残す
+  commit-messages:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: {{22}}
+      - run: npm install --no-save @commitlint/cli @commitlint/config-conventional
+      - run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose

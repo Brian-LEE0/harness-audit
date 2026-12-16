@@ -244,7 +244,8 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
 
     # git hooks がこの手元でインストールされているか
     hooks_path = _git(repo, "config", "--get", "core.hooksPath")
-    git_dir = _git(repo, "rev-parse", "--git-dir")
+    # worktree では --git-dir が worktree 専用のフォルダを指すが、hooks は共有のフォルダにある
+    git_dir = _git(repo, "rev-parse", "--git-common-dir") or _git(repo, "rev-parse", "--git-dir")
     gh: dict = {"core_hooks_path": hooks_path or None, "defined": [], "installed": {}}
     if ".pre-commit-config.yaml" in repo.files:
         gh["defined"].append("pre-commit")
@@ -265,7 +266,9 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
         if any(f.startswith(prefix) for f in repo.files):
             gh["defined"].append(name)
             hp = hooks_path.replace("\\", "/").rstrip("/")
-            gh["installed"][name] = bool(hp) and (hp == prefix.rstrip("/") or hp.endswith("/" + prefix.rstrip("/")))
+            # husky v9 は core.hooksPath を .husky/_ にする
+            dirs = {prefix.rstrip("/"), prefix + "_"}
+            gh["installed"][name] = bool(hp) and any(hp == d or hp.endswith("/" + d) for d in dirs)
     if any(f in repo.files for f in ("lefthook.yml", "lefthook.yaml")):
         gh["defined"].append("lefthook")
         hook = Path(repo.root, git_dir or ".git", "hooks", "pre-commit")
@@ -274,20 +277,45 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
 
     # Claude Code の設定と、hooks が無効な環境か
     managed = {"found": None, "allowManagedHooksOnly": None, "disableAllHooks": None}
-    for p in MANAGED_PATHS.get(platform.system(), []):
-        if os.path.isfile(p):
-            managed["found"] = p
-            try:
-                data = json.loads(Path(p).read_text(encoding="utf-8"))
-                managed["allowManagedHooksOnly"] = data.get("allowManagedHooksOnly")
-                managed["disableAllHooks"] = data.get("disableAllHooks")
-            except (OSError, json.JSONDecodeError):
-                pass
-            break
+    # サーバーから配られる管理設定は、ユーザーの設定フォルダの remote-settings.json に保存される
+    cfg_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    candidates = [*MANAGED_PATHS.get(platform.system(), []), str(cfg_dir / "remote-settings.json")]
+    found = []
+    for p in candidates:
+        if not os.path.isfile(p):
+            continue
+        found.append(p)
+        try:
+            data = json.loads(Path(p).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for k in ("allowManagedHooksOnly", "disableAllHooks"):
+            if data.get(k):
+                managed[k] = data[k]
+            elif managed[k] is None and k in data:
+                managed[k] = data[k]
+    if found:
+        managed["found"] = "・".join(found)
+    # disableAllHooks は管理設定に限らず、リポジトリの設定ファイルにも書ける
+    repo_disable = None
+    for sf in (".claude/settings.json", ".claude/settings.local.json"):
+        raw = text_of(repo, sf)
+        if not raw:
+            continue
+        try:
+            if json.loads(raw).get("disableAllHooks") is True:
+                repo_disable = sf
+                break
+        except (json.JSONDecodeError, AttributeError):
+            pass
+    managed["repo_disableAllHooks"] = repo_disable
     declared = cfg.get("hooks_blocked")
     if declared is not None:
         blocked = bool(declared)
         basis = "harness-audit.toml の hooks_blocked"
+    elif repo_disable:
+        blocked = True
+        basis = f"{repo_disable} の disableAllHooks"
     elif managed["found"]:
         blocked = bool(managed["allowManagedHooksOnly"] or managed["disableAllHooks"])
         basis = managed["found"]

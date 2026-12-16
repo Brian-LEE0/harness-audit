@@ -67,6 +67,16 @@ def load_packs() -> list[dict]:
 
 
 @lru_cache(maxsize=None)
+def known_purposes() -> set[str]:
+    """パックに出てくる目的の ID。`docs` は文書だけのリポジトリ用で、パックには出てこない。"""
+    # references/40-build/purpose-profiles.md の kind の ID
+    ids = {"web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "docs"}
+    for pk in load_packs():
+        for item in [*pk.get("expect", []), *pk.get("nfr", [])]:
+            ids.update(item.get("purposes") or [])
+    return ids
+
+
 def _compile(p: str) -> re.Pattern:
     if p.startswith("re:"):
         return re.compile(p[3:])
@@ -244,7 +254,9 @@ def analyze(repo: Repo, gate_files: list[str], spec_files: list[str],
                          "spec_hits": spec_hits, "code_hits": code_hits})
         out[pid] = {"name": meta.get("name"), "detected": True, "pack": pk["_file"],
                     "detect_evidence": evidence, "detect_count": count,
-                    "confidence": "low" if count and count < max(2, int(meta.get("detect_min", 1)) * 2) else "normal",
+                    # ルートの定義ファイル（pyproject.toml など）が 1 つあれば、それだけで確度は十分とみる
+                    "confidence": "normal" if any("/" not in h for h in evidence)
+                    or not (count and count < max(2, int(meta.get("detect_min", 1)) * 2)) else "low",
                     "expects": expects, "nfr": nfrs,
                     "probes": [p["id"] for p in pk.get("probe", [])],
                     "tasks": [t["id"] for t in pk.get("task", [])]}

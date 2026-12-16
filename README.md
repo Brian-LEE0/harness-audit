@@ -91,7 +91,7 @@ To install for one project only, copy it into `<project>/.claude/skills/` instea
 
 ### Updates
 
-The first time the skill runs in a session, it compares its `VERSION` with this repository's and, if a newer version exists, shows the changes and asks before updating. Folder installs are updated by `scripts/update_check.py --apply` (the previous version is kept as a backup). Plugin installs are told to run `/plugin marketplace update harness-audit`. Set `HARNESS_AUDIT_NO_UPDATE_CHECK=1` to turn the check off.
+The first time the skill runs in a session, it compares its `VERSION` with this repository's and, if a newer version exists, shows the changes and asks before updating. Folder installs are updated by `scripts/update_check.py --apply` (the previous version is kept in `skill-backups/` next to your `skills/` folder, so it is not loaded as a second skill). Plugin installs are told to run `/plugin marketplace update harness-audit`. Set `HARNESS_AUDIT_NO_UPDATE_CHECK=1` to turn the check off.
 
 ### Requirements
 
@@ -126,7 +126,8 @@ skills/harness-audit/
 ├── packs/*.toml                  What each stack is expected to have (searched by the scripts)
 ├── assets/                       Golden-path templates, system-spec templates, report template
 ├── scripts/                      audit.py (quick), probe_run.py, task_run.py
-└── evals/                        Test prompts used to evaluate the skill
+├── evals/                        Test prompts used to evaluate the skill, with small fixture repos
+└── tests/                        Regression tests for scripts/ (stdlib only: `python -m unittest discover -s tests`)
 ```
 
 ## Evaluation

@@ -7,5 +7,6 @@
 - 領域ごとの規則は `.claude/rules/` にあり、該当するファイルを編集すると自動で読み込まれる
 - 繰り返す作業は skill にしてある：{{/spec-new・/tdd・/module-new・/verify}}
 - レビュー用のサブエージェント：{{architecture-reviewer・test-reviewer}}
-- この環境では hooks を使えない。強制は `{{task verify}}`・`permissions.deny`・git hooks・CI で行う
+- {{hooks を使えない環境の場合だけ、この行を残す：}}この環境では hooks を使えない。強制は `{{task verify}}`・`permissions.deny`・git hooks・CI で行う
+- {{hooks を使える環境の場合は、上の行を消して次の行を残す：}}`.claude/settings.json` の hooks で `{{task verify}}` を実行する。hooks を外しても同じ検査が CI で動く
 - 作業の途中経過と判断は `{{docs/plans/active/<計画>.md}}` に書く

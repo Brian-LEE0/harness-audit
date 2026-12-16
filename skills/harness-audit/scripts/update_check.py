@@ -143,23 +143,39 @@ def apply() -> dict:
             info["applied"] = False
             info["reason"] = "取得した版に SKILL.md が無い"
             return info
-        backup = SKILL_DIR.with_name(f"{SKILL_DIR.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copytree(SKILL_DIR, backup)
-        for p in SKILL_DIR.iterdir():
-            shutil.rmtree(p) if p.is_dir() else p.unlink()
-        for p in new_dir.iterdir():
-            (shutil.copytree if p.is_dir() else shutil.copy2)(p, SKILL_DIR / p.name)
+        # バックアップは skills/ の外に置く。skills/ の中に置くと、同じ名前の skill が 2 つ読み込まれる
+        backup = SKILL_DIR.parent.parent / "skill-backups" / f"{SKILL_DIR.name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(SKILL_DIR, backup, ignore=shutil.ignore_patterns("__pycache__"))
+        try:
+            _replace_contents(SKILL_DIR, new_dir)
+        except OSError as e:
+            # 途中で失敗したら、バックアップから元に戻す
+            _replace_contents(SKILL_DIR, backup)
+            info["applied"] = False
+            info["reason"] = f"置き換えの途中で失敗したので元の版に戻した：{e}"
+            info["backup"] = str(backup)
+            return info
     info["applied"] = True
     info["backup"] = str(backup)
     return info
 
 
+def _replace_contents(dst: Path, src: Path) -> None:
+    for p in dst.iterdir():
+        shutil.rmtree(p) if p.is_dir() else p.unlink()
+    for p in src.iterdir():
+        (shutil.copytree if p.is_dir() else shutil.copy2)(p, dst / p.name)
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser()
+    # --help の日本語を cp1252 のコンソールに出して落ちないよう、引数を読む前に切り替える
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true", help="新しい版があれば置き換える")
     ap.add_argument("--lint", action="store_true", help="公開する前に VERSION を検査する")
     a = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
     if a.lint:
         res = lint()
         print(json.dumps(res, ensure_ascii=False, indent=2))

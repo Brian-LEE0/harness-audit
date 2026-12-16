@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from lib.claude_run import copy_repo, git_baseline, preflight, run_claude  # noqa: E402
+from lib.claude_run import copy_repo, cost_stats, git_baseline, has_harness, preflight, run_claude  # noqa: E402
 
 
 def _default_tools(t: dict) -> list[str]:
@@ -75,6 +75,9 @@ def main() -> int:
         return 2
     tasks = tomllib.loads(Path(a.tasks).read_text(encoding="utf-8")).get("task", [])
     conds = ["harness"] + (["ablated"] if a.ablate else [])
+    if a.ablate and not has_harness(repo):
+        print("ハーネスのファイルが無いので、--ablate の条件は「あり」と同じになる。--ablate を外して実行する。", file=sys.stderr)
+        conds = ["harness"]
     runs = len(tasks) * a.n * len(conds)
     print(f"課題 {len(tasks)} 件 × N={a.n} × 条件 {len(conds)} = {runs} 回。費用の上限 {runs * a.budget_usd:.2f} ドル")
     if a.dry_run or not tasks:
@@ -126,6 +129,11 @@ def main() -> int:
     jobs = [(t, c, i) for t in tasks for c in conds for i in range(1, a.n + 1)]
     with ThreadPoolExecutor(max_workers=max(1, a.parallel)) as ex:
         results = list(ex.map(one, jobs))
+    if results and all(r.get("is_error") for *_, r in results):
+        first = results[0][-1]
+        print("すべての実行が失敗した。結果として集計しない。最初のエラー："
+              + (first.get("error") or first.get("stderr_tail") or "")[:500], file=sys.stderr)
+        return 4
 
     summary = {"repo": str(repo), "n": a.n, "conditions": conds, "tasks": []}
     for t in tasks:
@@ -133,12 +141,11 @@ def main() -> int:
         for c in conds:
             rs = [r for tid, cc, r in results if tid == t["id"] and cc == c]
             valid = [r for r in rs if r["valid"]]
-            costs = [r["cost_usd"] for r in rs if r["cost_usd"] is not None]
             e["runs"][c] = {
                 "valid": len(valid), "passed": sum(r["passed"] for r in valid),
                 "pass_rate": round(sum(r["passed"] for r in valid) / len(valid), 2) if valid else None,
                 "changed_file_sets": [sorted(r["changed_files"]) for r in rs],
-                "mean_cost_usd": round(sum(costs) / len(costs), 4) if costs else None,
+                **cost_stats(rs),
             }
         summary["tasks"].append(e)
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")

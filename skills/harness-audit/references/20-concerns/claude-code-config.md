@@ -10,7 +10,7 @@ Claude Code の設定ファイルと拡張（settings・読み込む指示ファ
 |---|---|
 | ①明文化 | チームで共有する設定（`.claude/settings.json`・`.mcp.json`・`.claude/skills/`・`.claude/agents/`）と、各自の設定（`.claude/settings.local.json`・`CLAUDE.local.md`）の分け方が決まっている。前提とする Claude Code の最低の版が書いてある |
 | ②参照の経路 | 共有する設定がリポジトリに入り、各自の設定は `.gitignore` に入っている。skills と サブエージェントの description が、呼ばれるべき場面を具体的に書いている |
-| ③読み込み | どの指示ファイルが読み込まれるか（CLAUDE.md・AGENTS.md・`claudeMdExcludes`・`instructionFiles`）が意図どおりで、`/memory` で確かめてある。有効なプラグインと MCP サーバーが必要なものに絞られている |
+| ③読み込み | どの指示ファイルが読み込まれるか（CLAUDE.md・AGENTS.md・`claudeMdExcludes`・`instructionFiles`）が意図どおりで、`/context all` で確かめてある。有効なプラグインと MCP サーバーが必要なものに絞られている |
 | ④自動検査 | skills とサブエージェントの道具が必要な範囲に絞られ（`disallowed-tools`・`tools`）、`allowed-tools` の事前承認が危険な操作を含まない。MCP サーバーは許可したものだけが動く。必要に応じてサンドボックスや作業フォルダ外の読み書きの禁止を使っている |
 | ⑤効果の測定 | 設定ファイル（JSON・frontmatter）の書式と、参照しているファイルの存在を CI で検査している。版を上げたときに読み込みの変化を確かめる手順がある |
 
@@ -21,7 +21,11 @@ Claude Code の設定ファイルと拡張（settings・読み込む指示ファ
 設定は、管理設定 > コマンドラインの `--settings` > `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json` の順に優先される。配列の設定（`permissions.allow` など）は層をまたいで合わさる。管理設定は手元から上書きできない。リポジトリの `.claude/settings.json` の `allow` と `additionalDirectories` は、そのフォルダを信頼するまで効かない。
 
 - `defaultMode` の `auto` と `bypassPermissions` は、プロジェクトとローカルの設定ファイルに書いても無視される（v2.1.257 以降）。リポジトリでこれに頼っている設計は成り立たない
-- 管理設定の `allowManagedHooksOnly`・`allowManagedPermissionRulesOnly`・`allowManagedMcpServersOnly`・`disableBypassPermissionsMode` があると、リポジトリ側の hooks・許可の規則・MCP サーバーが効かない。手元から見えないことがあるので、`audit.py` が見つけられなければ「不明」とし、利用者に聞く
+- 管理設定の `allowManagedHooksOnly`・`allowManagedPermissionRulesOnly`・`allowManagedMcpServersOnly` があると、それぞれリポジトリ側の hooks・許可の規則・MCP サーバーが効かない。手元から見えないことがあるので、`audit.py` が見つけられなければ「不明」とし、利用者に聞く
+- `disableAllHooks` はどの設定ファイルにも書ける。リポジトリの設定ファイルに入っていると、そのリポジトリの hooks がすべて止まる。`permissions.disableBypassPermissionsMode` は bypassPermissions のモードに入れなくするだけで、hooks や規則は止めない
+- `pluginConfigs`（AGENTS.md を読み込むかの設定など）は、ユーザー全体の設定・`--settings`・管理設定からしか読まれない。リポジトリの `.claude/settings.json` に書いても効かない
+- 設定ファイルが JSON として読めないと、`claude -p` ではそのファイルごと無視され、hooks も deny も効かない。⑤で設定ファイルの書式を CI で検査しているかを見るのはこのためである
+- `settings.local.json` は、Claude Code が初めて書くときに git の除外設定へ自動で入る。手で作ったファイルは自動では入らないので、`.gitignore` に書く
 
 #### 判定例
 - 合格：`.claude/settings.json` に共有する `permissions` があり、`.claude/settings.local.json` は `.gitignore` に入っている。README に「個人の許可は settings.local.json に書く」とある → 4 点が目安。
@@ -33,7 +37,7 @@ Claude Code の設定ファイルと拡張（settings・読み込む指示ファ
 既定（`claude-md-or-agents-md`）では、作業フォルダとその祖先に CLAUDE.md・`.claude/CLAUDE.md`・`CLAUDE.local.md` のどれかがあると AGENTS.md は読まれない。切り替えは `/config` の Project instructions か、設定ファイルの `pluginConfigs` の `cc-plugin-agents-md@builtin` の `options.instructionFiles`（値は `claude-md-or-agents-md`・`claude-md-and-agents-md`・`claude-md`・`managed-only`）。`claudeMdExcludes` は、指定した CLAUDE.md を読み込みから外す（管理設定の CLAUDE.md は外せない）。詳しくは `../00-concepts/claude-code-loading.md`。
 
 #### 判定例
-- 合格：AGENTS.md に共通の規則、CLAUDE.md の先頭に `@AGENTS.md` と Claude Code 固有の設定があり、`/memory` で両方が読み込まれるのを確かめた → 4〜5 点。
+- 合格：AGENTS.md に共通の規則、CLAUDE.md の先頭に `@AGENTS.md` と Claude Code 固有の設定があり、`/context all` で両方が読み込まれるのを確かめた → 4〜5 点。
 - 不合格：CLAUDE.md と AGENTS.md の両方があり、CLAUDE.md は `@AGENTS.md` を書いておらず、`instructionFiles` の設定も無い → 1 点前後。AGENTS.md の規則が Claude Code のセッションに 1 行も届かない。
 - 境界：AGENTS.md だけがあり、CLAUDE.md は無い → v2.1.277 以降なら AGENTS.md が直接読まれるので合格寄り。チームに古い CLI が残っているなら、最低の版を書くか CLAUDE.md に `@AGENTS.md` を置くよう勧める。
 
@@ -41,10 +45,12 @@ Claude Code の設定ファイルと拡張（settings・読み込む指示ファ
 
 skills の `allowed-tools` は道具を制限しない。skill が呼ばれている間、書いた道具を確認なしで使えるようにする（事前承認）。道具を使えなくするのは `disallowed-tools` である。サブエージェントは `tools`（使える道具）・`disallowedTools`・`permissionMode`・`isolation: worktree`（専用の作業ツリー）・`omitClaudeMd` で範囲を決める。
 
-skills とサブエージェントの description は、呼ぶかどうかの判断に使われる。skills の description は常に文脈に入り、長さに上限がある（1,536 文字）。曖昧だと必要な場面で呼ばれず、広すぎると関係のない場面で呼ばれる。
+skills とサブエージェントの description は、呼ぶかどうかの判断に使われる。skills の description は常に文脈に入り（`disable-model-invocation: true` の skill は除く）、`when_to_use` と合わせて 1,536 文字の上限がある。曖昧だと必要な場面で呼ばれず、広すぎると関係のない場面で呼ばれる。
+
+サブエージェントの `disallowedTools` に `Bash(terraform apply *)` のような引数つきの指定を書くと、公式文書では、その形だけでなく道具全体（この例では Bash 全体）が外れる。特定のコマンドだけを止めたいなら、`permissions.deny` か PreToolUse の hook を使う。skills の `disallowed-tools` で引数つきの指定がどう扱われるかは公式文書に書かれていないので、頼る前に実際に試す。
 
 #### 判定例
-- 合格：レビュー用のサブエージェントが `tools: Read, Grep, Glob` だけで、書き込みができない。デプロイの skill は `disallowed-tools` で `Bash(terraform apply *)` を外し、手順の最後に `make plan` を案内する → 4 点が目安。
+- 合格：レビュー用のサブエージェントが `tools: Read, Grep, Glob` だけで、書き込みができない。デプロイの skill は手順の最後に `make plan` を案内し、`terraform apply` は `permissions.deny` で止めている → 4 点が目安。
 - 不合格：skill の `allowed-tools` に `Bash(*)` や `Bash(git push *)` がある → 1 点前後。その skill が呼ばれている間、確認なしで任意のコマンドや push が通る。
 - 境界：`allowed-tools: Bash(git add *) Bash(git commit *)` のように、取り消せる操作だけを事前承認している → 合格寄り。push や本番への操作が含まれていないかを確かめる。
 
@@ -59,7 +65,9 @@ skills とサブエージェントの description は、呼ぶかどうかの判
 
 ### 出力スタイルとサンドボックス
 
-出力スタイル（`.claude/output-styles/`・`outputStyle`）は、すべての要求に付く指示であり、強制ではない。CLAUDE.md と矛盾する指示を書くと、どちらに従うかがセッションで分かれる。
+出力スタイル（`.claude/output-styles/`・`outputStyle`）は、すべての要求に付く指示であり、強制ではない。CLAUDE.md と矛盾する指示を書くと、どちらに従うかがセッションで分かれる。独自の出力スタイルは、`keep-coding-instructions: true` が無いと Claude Code に組み込まれたソフトウェア開発の指示を外してしまう。また、出力スタイルはサブエージェント（fork を除く）には効かない。
+
+hooks のコマンドと手元で動く MCP サーバーは、サンドボックスの外で動く。
 
 サンドボックス（`sandbox.enabled`・`sandbox.filesystem.*`・`sandbox.network.*`）は、Bash などのシェルのコマンドを OS の機能でファイルとネットワークに制限する。Read・Edit・Write の道具には効かず、公式文書もセキュリティの境界ではないとしている。Windows では WSL2 が要る。作業フォルダの外の読み書きは、`permissions.blockReadsOutsideWorkingDirectories`・`permissions.blockWritesOutsideWorkingDirectories` で道具の側からも止められる。見張る人のいないセッションでは、管理設定かユーザー設定の `permissions.denyInsteadOfPrompting` で、確認待ちになる操作を拒否して作業を続けさせられる。
 

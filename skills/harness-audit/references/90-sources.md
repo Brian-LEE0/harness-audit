@@ -10,7 +10,10 @@
 - Claude Code — Subagents：https://code.claude.com/docs/en/sub-agents
 - Claude Code — Settings・Permissions：https://code.claude.com/docs/en/settings ・ https://code.claude.com/docs/en/permissions
 - Claude Code — Headless（`claude -p`）：https://code.claude.com/docs/en/headless
-- `paths:` の書式で読み込まれないという報告（GitHub issue #17204）：https://github.com/anthropics/claude-code/issues/17204
+- `paths:` の書式で読み込まれないという報告（GitHub issue #17204。2026-12 の公式文書は、YAML のリストとカンマ区切りの文字列の両方を正式な書式としている）：https://github.com/anthropics/claude-code/issues/17204
+- Claude Code — Hooks（`disableAllHooks`・`InstructionsLoaded`）：https://code.claude.com/docs/en/hooks ・ https://code.claude.com/docs/en/hooks-guide
+- Claude Code — CLI reference（`--bare`・`--setting-sources`）と Commands（`/context`・`/doctor`）：https://code.claude.com/docs/en/cli-reference ・ https://code.claude.com/docs/en/commands
+- Claude Code — Output styles（`keep-coding-instructions`）：https://code.claude.com/docs/en/output-styles
 - OpenAI — Harness engineering（エントリーポイントの文書は目次に徹し、リンターのメッセージに直し方を書く）：https://openai.com/index/harness-engineering/
 - Birgitta Böckeler — Harness engineering（ガイドとセンサー、速い検査と遅い検査）：https://martinfowler.com/articles/harness-engineering.html
 - Anthropic — Effective harnesses for long-running agents：https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
