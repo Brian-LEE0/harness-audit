@@ -274,3 +274,34 @@ concern = "change-workflow"
 what = "PR のタイトルや本文・大きさを CI で検査している（semantic-pull-request・Danger など）"
 files = ["dangerfile.*", "Dangerfile"]
 text = ['re:action-semantic-pull-request', 're:semantic-pull-request', 're:\bdanger\s+ci\b', 're:pr-size', 're:pull_request\.body', 're:github\.event\.pull_request\.title']
+
+[[expect]]
+id = "branch-policy"
+stage = "define"
+concern = "change-workflow"
+what = "ブランチの戦略と名前の規則（どこから切るか・`<種類>/<説明>` などの形・AI のセッションの接頭辞）、マージの方法が書いてある"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*.md", ".github/copilot-instructions.md"]
+text = ['re:(?i)branch(es)?\s+nam(e|es|ing)', 're:(?i)nam(e|ing)\s+(your\s+|the\s+)?branch', 're:conventional-branch', 're:(?i)\b(feature|feat|fix|bugfix|hotfix|chore)/<', 're:(?i)trunk[- ]based', 're:(?i)\bgit[- ]?flow\b', 're:(?i)(squash|rebase)[- ](and[- ])?merge\s+(only|is\s+required|must)', 're:(?i)(only|always)\s+(use\s+)?(squash|rebase)', 're:ブランチ(名|の名前|の命名|の切り方|戦略)', 're:(squash|スカッシュ)\s*(merge|マージ)(だけ|のみ|で統合)']
+
+[[expect]]
+id = "branch-cleanup"
+stage = "define"
+concern = "change-workflow"
+what = "マージ後のブランチと worktree の扱い（自動削除・手元の片付け）が書いてある、または設定されている"
+search_in = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/**/*.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/*.md", ".github/settings.yml", "Makefile", "Taskfile.yml", "justfile", "**/*.tf"]
+text = ['re:delete_branch_on_merge\s*[:=]\s*true', 're:remove_source_branch_after_merge', 're:(?i)delete\s+(the\s+)?(head\s+|source\s+|feature\s+)?branch(es)?\s+(after|once|on)\s+merg', 're:(?i)(auto(matically)?[- ]delete|prune)\s+(merged\s+)?branch', 're:git\s+fetch\s+(--prune|-p)\b', 're:git\s+worktree\s+(remove|prune)', 're:git\s+branch\s+(-d|--merged)', 're:マージ(後|した)[^\n]{0,20}ブランチ[^\n]{0,10}(削除|消す|片付け)']
+
+[[expect]]
+id = "branch-name-check"
+stage = "enforce"
+concern = "change-workflow"
+what = "ブランチ名を検査している（CI でのブランチ名の検査・pre-push フック・commit-check の --branch など）"
+text = ['re:validate-branch-name', 're:(?i)branch[-_]?name[-_]?(lint|check|valid)', 're:commit-check[^\n]{0,40}--branch', 're:github\.head_ref[^\n]{0,80}(=~|grep|match|regex)', 're:(CI_MERGE_REQUEST_SOURCE_BRANCH_NAME|CI_COMMIT_REF_NAME)[^\n]{0,80}(=~|grep|regex)', 're:rev-parse\s+--abbrev-ref\s+HEAD[^\n]{0,80}(=~|grep|regex)']
+
+[[expect]]
+id = "branch-protection-code"
+stage = "enforce"
+concern = "change-workflow"
+what = "ブランチ保護・マージの方法・自動削除の設定をコードで管理している（Probot Settings・Terraform・rulesets の JSON）。無ければ設定は手元から見えないので、利用者に確かめる"
+search_in = [".github/settings.yml", ".github/rulesets/*.json", "**/*.tf"]
+text = ['re:(?m)^\s*(branches|delete_branch_on_merge|allow_squash_merge|allow_merge_commit)\s*:', 're:"enforcement"\s*:', 're:resource\s+"github_branch_protection(_v3)?"', 're:resource\s+"github_repository_ruleset"', 're:resource\s+"gitlab_branch_protection"', 're:resource\s+"gitlab_project"[^}]*(merge_method|squash_option)']

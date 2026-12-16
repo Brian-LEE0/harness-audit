@@ -24,6 +24,20 @@ jobs:
       - name: 完了の定義
         run: {{task verify}}  # 手元と同じ 1 つのコマンドにする。CI にだけ別の検査を追加しない
 
+  # 変更の進め方（change-policy.md）でブランチ名の規則を決めた場合だけ残す
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: ブランチ名の検査
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! printf '%s' "$BRANCH" | grep -Eq '{{^(claude/)?(feature|fix|hotfix|release|chore)/[a-z0-9][a-z0-9.-]*$}}'; then
+            echo "ブランチ名「$BRANCH」が規則に合わない。<種類>/<説明>（小文字・数字・ハイフン）で作り直す。規則：{{docs/change-policy.md}} の 7."
+            exit 1
+          fi
+
   # 変更の進め方（change-policy.md）でコミットメッセージの形式を決めた場合だけ残す
   commit-messages:
     if: github.event_name == 'pull_request'

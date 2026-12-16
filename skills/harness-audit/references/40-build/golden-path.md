@@ -26,7 +26,7 @@
 | 5b | コードの書き方の規則と検査（言語ごと） | ①③④ | `rule-area.md.tmpl` | リポジトリにある言語ごとに、リンターとフォーマッターの設定、複雑さ・重複・未使用コードの検査、主なライブラリの規則があり、完了の定義のコマンドから実行される。既存の違反は baseline で固定してある（`../20-concerns/code-quality.md`） |
 | 6 | ゲート | ④ | `gate-message.md` | 必須の規則にセンサーがあり、完了の定義のコマンドから実行される。失敗メッセージに直し方がある |
 | 7 | 仕様・ADR・PR のテンプレート | ①② | `spec.md.tmpl`・`adr.md.tmpl`・`pull_request_template.md.tmpl` | 仕様に非機能要件の欄があり、PR に確認項目がある |
-| 7g | 変更の進め方（変更の仕様・コミット・PR） | ①②③④ | `change-policy.md.tmpl`・`changes/*.md.tmpl`・`commitlint.config.mjs.tmpl` | 変更の仕様をいつ・どこに・どの形で書き、完了後にどう反映するかが決まり、AGENTS.md からリンクされている。コミットメッセージと PR のタイトルを CI で検査している（`../20-concerns/change-workflow.md`） |
+| 7g | 変更の進め方（変更の仕様・ブランチ・コミット・PR） | ①②③④ | `change-policy.md.tmpl`・`changes/*.md.tmpl`・`commitlint.config.mjs.tmpl` | 変更の仕様をいつ・どこに・どの形で書き、完了後にどう反映するかが決まり、AGENTS.md からリンクされている。ブランチの名前・マージの方法・マージ後のブランチの扱いが決まり、`main` への直接の push を止めている。コミットメッセージと PR のタイトルを CI で検査している（`../20-concerns/change-workflow.md`） |
 | 8 | テストの方針 | ①④⑤ | `test-policy.md.tmpl` | テストの量・時期・性能の規則と、その検査がある |
 | 9 | SLO と可用性 | ①④⑤ | `slo.md.tmpl` | API と基盤の目標が数値で書かれ、監視と負荷試験の閾値につながっている |
 | 10 | お手本と生成コマンド | ② | － | 繰り返し作るもの（モジュール・API・テーブル）ごとに、お手本と生成手順（skill かコマンド）がある |

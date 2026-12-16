@@ -104,6 +104,28 @@ class AuditTest(unittest.TestCase):
             deep = [x for x in rows if x.get("too_deep")]
             self.assertEqual([x["to"] for x in deep], ["d5.md"], rows)
 
+    def test_branch_rules_are_detected(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "AGENTS.md", "# x\n\nBranch naming: `feature/<issue>-<desc>`. Squash merge only.\n"
+                                      "Delete the branch after merge; run `git fetch --prune`.\n")
+            _write(repo, ".github/settings.yml", "repository:\n  delete_branch_on_merge: true\nbranches:\n  - name: main\n")
+            _write(repo, ".github/workflows/branch.yml",
+                   "on: pull_request\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n"
+                   "      - run: echo \"${{ github.head_ref }}\" | grep -Eq '^(feature|fix)/'\n")
+            r = _audit(repo, "--print", "stacks.common.expects")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            st = {e["id"]: e["found"] for e in json.loads(r.stdout)}
+            for k in ("branch-policy", "branch-cleanup", "branch-name-check", "branch-protection-code"):
+                self.assertTrue(st.get(k), k)
+            # 何も無いリポジトリでは見つからない（誤検出しない）
+            with tempfile.TemporaryDirectory() as d2:
+                _write(Path(d2), "README.md", "# x\n\nRun `make test`.\n")
+                r2 = _audit(Path(d2), "--print", "stacks.common.expects")
+                st2 = {e["id"]: e["found"] for e in json.loads(r2.stdout)}
+                for k in ("branch-policy", "branch-cleanup", "branch-name-check", "branch-protection-code"):
+                    self.assertFalse(st2.get(k), k)
+
     def test_single_root_manifest_is_normal_confidence(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)

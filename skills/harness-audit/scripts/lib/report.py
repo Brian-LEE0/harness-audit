@@ -11,7 +11,7 @@ CONCERN_LABEL = {
     "tech-stack": "設計：使用技術・バージョン", "structure": "設計：フォルダ構成・命名",
     "architecture": "設計：層の依存・モジュール境界", "system-spec": "設計：システム仕様",
     "code-quality": "品質：コーディング規約・静的解析", "testing": "品質：テスト方針",
-    "docs-sync": "品質：仕様書・文書の同期", "change-workflow": "品質：変更の仕様・コミット・PR",
+    "docs-sync": "品質：仕様書・文書の同期", "change-workflow": "品質：変更の仕様・ブランチ・コミット・PR",
     "security-ops": "運用：秘密情報・権限・本番反映", "api-slo": "運用：API 制約・SLO",
     "availability": "運用：可用性・復旧",
 }

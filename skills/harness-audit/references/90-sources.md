@@ -79,7 +79,7 @@
 - k6 — Thresholds：https://grafana.com/docs/k6/latest/using-k6/thresholds/
 - Spectral — Custom rulesets：https://github.com/stoplightio/spectral/blob/develop/docs/guides/4-custom-rulesets.md
 
-## 変更の仕様・コミット・PR
+## 変更の仕様・ブランチ・コミット・PR
 
 2026-12 に各ページを開いて確かめた。道具の版とコマンドの名前は変わりやすいので、使う前に最新の版を確かめる。
 
@@ -104,3 +104,13 @@
 - Danger JS：https://danger.systems/js/
 - Google eng-practices — Writing good CL descriptions：https://google.github.io/eng-practices/review/developer/cl-descriptions.html
 - Google eng-practices — Small CLs：https://google.github.io/eng-practices/review/developer/small-cls.html
+- Conventional Branch 1.0.0（`<種類>/<説明>`）：https://conventional-branch.github.io/
+- AWS Well-Architected DevOps Guidance — DL.SCM.2 Keep feature branches short-lived：https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/dl.scm.2-keep-feature-branches-short-lived.html
+- Atlassian — Trunk-based development：https://www.atlassian.com/continuous-delivery/continuous-integration/trunk-based-development
+- GitHub — Available rules for rulesets（linear history・ブランチの作成の制限）：https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+- GitHub — Managing the automatic deletion of branches：https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches
+- Probot Settings（`.github/settings.yml` の `delete_branch_on_merge`）：https://github.com/apps/settings
+- GitLab — Merge methods（fast-forward・semi-linear）：https://docs.gitlab.com/user/project/merge_requests/methods/
+- GitLab — Project settings（Delete source branch を既定にする）：https://docs.gitlab.com/user/project/settings/
+- GitLab — Squash and merge：https://docs.gitlab.com/user/project/merge_requests/squash_and_merge/
+- GitLab — Push rules（ブランチ名の正規表現。Premium 以上）：https://docs.gitlab.com/user/project/repository/push_rules/

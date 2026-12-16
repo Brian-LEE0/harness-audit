@@ -21,6 +21,13 @@ tasks:
       - "{{生成物のずれの検査（API 定義・terraform-docs・規則の文書）}}"
       - "{{terraform fmt -check / validate / tflint}}"
 
+  branch:clean:
+    desc: マージ済みのブランチと、使い終わった worktree を手元から片付ける
+    cmds:
+      - git fetch --prune
+      - git worktree prune
+      - "{{git branch --merged main | grep -vE '^[*+]|\\smain$' | xargs -r git branch -d}}"
+
   test:changed:
     desc: 変更したファイルに関係するテストだけを実行する
     cmds:
