@@ -1,7 +1,7 @@
 # バックエンド（Python・Node・Go・Ruby・PHP・Elixir、JVM・.NET・Rust の共通部分）のパック。書式は packs/README.md を参照。
-# 言語ごとの道具（JVM の checkstyle・.NET の analyzers・Rust の clippy など）は jvm.toml・dotnet.toml・rust.toml にある。
+# 言語ごとのツール（JVM の checkstyle・.NET の analyzers・Rust の clippy など）は jvm.toml・dotnet.toml・rust.toml にある。
 # ここには、どの言語でも同じ形で期待するもの（層の検査・API の契約・SAST・仕様）と、
-# Python・Node・Go などで道具の名前が決まっているもの（langs で絞る）を置く。
+# Python・Node・Go などでツールの名前が決まっているもの（langs で絞る）を置く。
 
 [pack]
 id = "backend"
@@ -179,10 +179,10 @@ text = ['mutmut', 'cosmic-ray', 'pitest', 'stryker', 'cargo-mutants', 'gremlins'
 id = "be-spec"
 stage = "define"
 concern = "system-spec"
-what = "バックエンドの仕様が API の約束（エラー応答の形・ページ分割・版の上げ方）を決めている"
+what = "バックエンドの仕様が API の約束（エラー応答の形・ページ分割・バージョンの上げ方）を決めている"
 purposes = ["web-service", "api", "sdk"]
 scope = "docs"
-text = ['RFC\s*9457', 'RFC\s*7807', 'problem\+json', 'ページ分割', 'pagination', 're:(?i)cursor[- ]based', 'next_cursor', 'nextCursor', 'エラー応答', 'error response', 'API\s*versioning', 'API の版']
+text = ['RFC\s*9457', 'RFC\s*7807', 'problem\+json', 'ページ分割', 'pagination', 're:(?i)cursor[- ]based', 'next_cursor', 'nextCursor', 'エラー応答', 'error response', 'API\s*versioning', 'API のバージョン']
 
 [[expect]]
 id = "be-complexity"

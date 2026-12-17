@@ -27,7 +27,7 @@ text = ['TreatWarningsAsErrors', 'EnforceCodeStyleInBuild', 'AnalysisLevel', 'An
 id = "dn-central-packages"
 stage = "enforce"
 concern = "tech-stack"
-what = "パッケージの版を 1 か所で管理し（Directory.Packages.props）、ロックファイルで固定している"
+what = "パッケージのバージョンを 1 か所で管理し（Directory.Packages.props）、ロックファイルで固定している"
 files = ["Directory.Packages.props", "**/packages.lock.json"]
 text = ['ManagePackageVersionsCentrally', 'RestorePackagesWithLockFile', '--locked-mode']
 
@@ -35,7 +35,7 @@ text = ['ManagePackageVersionsCentrally', 'RestorePackagesWithLockFile', '--lock
 id = "dn-sdk-pin"
 stage = "enforce"
 concern = "tech-stack"
-what = ".NET SDK の版を global.json で固定している"
+what = ".NET SDK のバージョンを global.json で固定している"
 files = ["global.json"]
 
 [[expect]]

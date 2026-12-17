@@ -123,6 +123,31 @@ def _summary(r: dict, max_list: int) -> str:
         if p.get("secret_allowlist"):
             lines.append("- 秘密情報のスキャンから外している指定：" +
                          ", ".join(f"{x['file']}:{x['line']} `{x['path']}`" for x in p["secret_allowlist"][:max_list]))
+    x = r.get("complexity") or {}
+    if x:
+        lines.append(f"- 規則の文の数（箇条書きの項目と表の行）：常に読み込まれる文書で {x['always_loaded_statements']}"
+                     f"（目安 {x['always_loaded_budget']}{'、超過' if x['over_budget'] else ''}）・"
+                     f"ハーネスの文書 {x['docs']} 本の合計 {x['statements_total']}")
+        if x.get("exception_heavy"):
+            lines.append("- 例外や条件の多い文書（規則の 5 つに 1 つ以上が「ただし」「を除き」など）：" +
+                         ", ".join(f"{d['path']}（{d['exceptions']}/{d['statements']}）" for d in x["exception_heavy"][:max_list]))
+        if x.get("deep_nesting"):
+            lines.append("- 箇条書きが 4 段以上の文書：" + ", ".join(d["path"] for d in x["deep_nesting"][:max_list]))
+        ed = x.get("exact_duplicates", [])
+        if ed:
+            lines.append(f"- 同じ文が複数のファイルにあるもの：{len(ed)} 件 " +
+                         str([f"{g['count']} か所（{g['where'][0]} ほか）" for g in ed[:max_list]]))
+        nd = x.get("near_duplicates", [])
+        cross = [d for d in nd if not d["same_file"]]
+        lines.append(f"- 言い回しが似た規則の組（重複・食い違いの候補）：{len(nd)} 組（うち別のファイル {len(cross)} 組）" +
+                     (" " + str([f"{d['a']} ≒ {d['b']}" for d in nd[:max_list]]) if nd else ""))
+        if x.get("stale_refs"):
+            lines.append(f"- 文書が指すのにリポジトリに無いファイル・フォルダ：{len(x['stale_refs'])} 件 " +
+                         str([f"{s['path']}:{s['line']} `{s['ref']}`" for s in x["stale_refs"][:max_list]]))
+        if x.get("dead_rule_paths"):
+            lines.append("- paths の glob がどのファイルにも当てはまらない規則：" +
+                         ", ".join(f"{d['path']} {d['paths']}{'（読み込まれない）' if d['all_dead'] else ''}"
+                                   for d in x["dead_rule_paths"]))
     n = r["measure"]["nfr"]
     lines.append(f"- 非機能要件の記述：{n['spec_mentions_total']} 行（数値と単位があるものの割合 {n['measurable_ratio']}）")
     lines.append("- 非機能要件のコード上の形跡：" +

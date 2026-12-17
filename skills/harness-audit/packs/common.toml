@@ -33,7 +33,7 @@ files = [".claude/rules/*.md", ".claude/rules/**/*.md"]
 id = "rule-registry"
 stage = "define"
 concern = "harness-core"
-what = "規則の台帳（ID・レベル・センサー・直し方を持つ 1 つのファイル）がある"
+what = "規則の台帳（ID・レベル・検査・直し方を持つ 1 つのファイル）がある"
 files = ["**/rules.yaml", "**/rules.yml", "**/rules.toml", "**/rule-registry.*", "**/RULE_GATE_MAP.md"]
 
 [[expect]]
@@ -103,7 +103,7 @@ id = "version-pin"
 purposes = ["web-service", "api", "frontend", "iac", "iac-module", "data-pipeline", "library", "sdk", "cli", "mobile", "ml", "k8s-config", "template"]
 stage = "enforce"
 concern = "tech-stack"
-what = "言語・ツールの版を 1 か所で固定している"
+what = "言語・ツールのバージョンを 1 か所で固定している"
 files = [".python-version", ".tool-versions", ".nvmrc", ".node-version", "mise.toml", ".mise.toml", ".terraform-version", ".opentofu-version", "rust-toolchain.toml", "rust-toolchain", "go.mod", "global.json", ".java-version", ".sdkmanrc", "gradle/wrapper/gradle-wrapper.properties", ".mvn/wrapper/maven-wrapper.properties", ".ruby-version", ".fvmrc", ".xcode-version", ".bazelversion", "devbox.json", "flake.nix"]
 
 [[expect]]
@@ -162,7 +162,7 @@ text = ['re:settings\.local\.json', 're:CLAUDE\.local\.md']
 id = "cc-min-version"
 stage = "define"
 concern = "claude-code-config"
-what = "前提とする Claude Code の版、または読み込む指示ファイルの設定（instructionFiles）が書いてある"
+what = "前提とする Claude Code のバージョン、または読み込む指示ファイルの設定（instructionFiles）が書いてある"
 search_in = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", "README.md", "CONTRIBUTING.md", ".claude/settings.json", "docs/**/*.md"]
 text = ['re:(?i)claude\s*code\s*(v|version\s*)?2\.\d+', 'instructionFiles', 'claudeMdExcludes']
 
@@ -170,7 +170,7 @@ text = ['re:(?i)claude\s*code\s*(v|version\s*)?2\.\d+', 'instructionFiles', 'cla
 id = "cc-tool-scope"
 stage = "enforce"
 concern = "claude-code-config"
-what = "skills・サブエージェントが道具を絞っている（tools・disallowed-tools・disallowedTools）"
+what = "skills・サブエージェントが使えるツールを限定している（tools・disallowed-tools・disallowedTools）"
 search_in = [".claude/skills/*/SKILL.md", ".claude/agents/*.md"]
 text = ['re:(?m)^tools\s*:', 're:(?m)^disallowed-?[tT]ools\s*:']
 

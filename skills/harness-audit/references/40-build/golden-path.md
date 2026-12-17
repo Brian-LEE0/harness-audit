@@ -21,16 +21,16 @@
 | 1b | CI で完了の定義を実行する | ④ | `ci-verify.yml.tmpl` | 手元と同じ 1 つのコマンドを CI が実行し、ブランチ保護で必須のチェックになっている。CI の定義はリモートの種類（GitHub・GitLab など）に合っている |
 | 2 | エントリーポイント | ③ | `AGENTS.md.tmpl`・`CLAUDE.md.tmpl` | AGENTS.md が 100 行以内の目次になっていて、CLAUDE.md が `@AGENTS.md` で読み込んでいる |
 | 3 | 権限 | ④ | `settings.json.tmpl` | 取り消せない操作・本番への直接の反映・秘密情報の読み取りが `permissions.deny` にある |
-| 4 | 規則の台帳 | ① | `rules.yaml.tmpl` | 規則ごとに ID・レベル・理由・センサー・直し方・例がある |
+| 4 | 規則の台帳 | ① | `rules.yaml.tmpl` | 規則ごとに ID・レベル・理由・検査・直し方・例がある |
 | 5 | 領域ごとの規則 | ③ | `rule-area.md.tmpl` | スタックごとに `paths:` 付きの `.claude/rules/<領域>.md` があり、80 行以内 |
 | 5b | コードの書き方の規則と検査（言語ごと） | ①③④ | `rule-area.md.tmpl` | リポジトリにある言語ごとに、リンターとフォーマッターの設定、複雑さ・重複・未使用コードの検査、主なライブラリの規則があり、完了の定義のコマンドから実行される。既存の違反は baseline で固定してある（`../20-concerns/code-quality.md`） |
-| 6 | ゲート | ④ | `gate-message.md` | 必須の規則にセンサーがあり、完了の定義のコマンドから実行される。失敗メッセージに直し方がある |
+| 6 | ゲート | ④ | `gate-message.md` | 必須の規則に検査があり、完了の定義のコマンドから実行される。失敗メッセージに直し方がある |
 | 7 | 仕様・ADR・PR のテンプレート | ①② | `spec.md.tmpl`・`adr.md.tmpl`・`pull_request_template.md.tmpl` | 仕様に非機能要件の欄があり、PR に確認項目がある |
 | 7g | 変更の進め方（変更の仕様・ブランチ・コミット・PR） | ①②③④ | `change-policy.md.tmpl`・`changes/*.md.tmpl`・`commitlint.config.mjs.tmpl` | 変更の仕様をいつ・どこに・どの形で書き、完了後にどう反映するかが決まり、AGENTS.md からリンクされている。ブランチの名前・マージの方法・マージ後のブランチの扱いが決まり、`main` への直接の push を止めている。コミットメッセージと PR のタイトルを CI で検査している（`../20-concerns/change-workflow.md`） |
 | 8 | テストの方針 | ①④⑤ | `test-policy.md.tmpl` | テストの量・時期・性能の規則と、その検査がある |
 | 9 | SLO と可用性 | ①④⑤ | `slo.md.tmpl` | API と基盤の目標が数値で書かれ、監視と負荷試験の閾値につながっている |
 | 10 | お手本と生成コマンド | ② | － | 繰り返し作るもの（モジュール・API・テーブル）ごとに、お手本と生成手順（skill かコマンド）がある |
-| 11 | 計測 | ⑤ | `../harness-audit.example.toml` | センサーのある必須規則の割合・例外の数・テストの実行時間を記録し、上限を超えたら失敗する |
+| 11 | 計測 | ⑤ | `../harness-audit.example.toml` | 検査のある必須規則の割合・例外の数・テストの実行時間を記録し、上限を超えたら失敗する |
 | 12 | 監査 | － | － | `quick` で採点し、③④に 3 点未満のセルが無い |
 
 「終わったと言える状態」は目安である。小さなリポジトリや試作の段階なら、行を省いてよい。省いた行と理由は `[purpose]` に書いておく。
@@ -53,7 +53,7 @@
 3. `permissions.deny`
 4. CI でそのコマンドを実行する（`ci-verify.yml.tmpl`）
 
-この 4 つがあれば、③と④の最低限が成り立つ。規則の台帳と領域ごとの規則は、実際にセッションが間違えたところから追加していく。セッションが同じ間違いを 2 回したら、規則かセンサーを追加する時期と考えてよい。
+この 4 つがあれば、③と④の最低限が成り立つ。規則の台帳と領域ごとの規則は、実際にセッションが間違えたところから追加していく。セッションが同じ間違いを 2 回したら、規則か検査を追加する時期と考えてよい。
 
 ## 作るときに守ること
 
@@ -109,7 +109,7 @@ AGENTS.md に規則の本文を書かない。書くのは、リポジトリの�
 | Terraform | `terraform fmt -check`・`validate`・tflint、`apply`・`destroy` の deny | checkov か trivy の方針の検査、`terraform test`、terraform-docs |
 | バックエンド（Python） | ruff（lint と format）・mypy・pytest（タイムアウト付き） | import-linter（層の依存）・差分カバレッジ・deptry |
 | バックエンド（Go） | `gofmt`・`go vet`・golangci-lint、`go test -race`（タイムアウト付き） | depguard か go-arch-lint（層の依存）・`go mod tidy` の差分の検査・govulncheck |
-| JVM（Java・Kotlin） | Wrapper で版を固定した `./gradlew check` か `./mvnw verify`、Spotless（か ktlint）・Checkstyle（か detekt） | ArchUnit（層の依存）・JaCoCo の下限・SpotBugs か Error Prone |
+| JVM（Java・Kotlin） | Wrapper でバージョンを固定した `./gradlew check` か `./mvnw verify`、Spotless（か ktlint）・Checkstyle（か detekt） | ArchUnit（層の依存）・JaCoCo の下限・SpotBugs か Error Prone |
 | .NET | `dotnet format --verify-no-changes`・`TreatWarningsAsErrors`・`dotnet test`、`global.json` で SDK を固定 | NetArchTest（プロジェクト間の依存）・coverlet の下限・`Directory.Packages.props` |
 | Rust | `cargo fmt --check`・`cargo clippy -- -D warnings`・`cargo test`（か nextest） | cargo-deny（ライセンス・脆弱性）・`[lints]` の共通化・`--locked` |
 | バックエンド（その他） | 言語の標準のリンター・型検査・テスト | アーキテクチャテスト（ArchUnit・depguard）・差分カバレッジ |

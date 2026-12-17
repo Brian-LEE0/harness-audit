@@ -20,6 +20,7 @@ DEFAULTS: dict = {
         "rule_file_lines": 80,
         "skill_md_lines": 500,
         "always_loaded_lines": 600,
+        "always_loaded_rules": 150,
         "max_hops": 1,
     },
     "rules": {

@@ -23,9 +23,9 @@ from lib.claude_run import copy_repo, cost_stats, git_baseline, has_harness, pre
 
 
 def _default_tools(t: dict) -> list[str]:
-    """編集の道具に加えて、課題の verify コマンドとファイルの削除を実行できるようにする。
+    """編集用のツールに加えて、課題の verify コマンドとファイルの削除を実行できるようにする。
 
-    -p では Bash が既定で拒否される。Windows ではセッションが PowerShell の道具を使うので、両方を許可する。
+    -p では Bash が既定で拒否される。Windows ではセッションが PowerShell ツールを使うので、両方を許可する。
     削除は git rm だけを許可する（リポジトリの外を消せないため）。消せないと、消した機能のテストが残る。
     """
     v = t["verify"]["cmd"] if isinstance(t["verify"], dict) else t["verify"]

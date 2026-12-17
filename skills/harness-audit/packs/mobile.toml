@@ -35,7 +35,7 @@ text = ['detox', 'maestro\s+test', 'appium', 'integration_test', 'XCUITest', 'es
 id = "mob-release"
 stage = "start"
 concern = "security-ops"
-what = "ビルドと配布を道具で 1 つのコマンドにまとめている（fastlane・EAS Build・Codemagic）"
+what = "ビルドと配布をツールで 1 つのコマンドにまとめている（fastlane・EAS Build・Codemagic）"
 purposes = ["mobile"]
 files = ["fastlane/Fastfile", "**/fastlane/Fastfile", "codemagic.yaml", "eas.json", "**/eas.json"]
 text = ['fastlane', 'eas\s+(build|submit|update)']
@@ -52,7 +52,7 @@ text = ['re:Bash\((fastlane[^)]*(release|deliver|supply|upload)|eas submit|eas u
 id = "mob-version"
 stage = "enforce"
 concern = "tech-stack"
-what = "SDK・ツールの版（Flutter・Xcode・Node・JDK）を固定している"
+what = "SDK・ツールのバージョン（Flutter・Xcode・Node・JDK）を固定している"
 purposes = ["mobile"]
 files = [".fvmrc", ".fvm/fvm_config.json", ".xcode-version", ".nvmrc", ".java-version", ".tool-versions", "Podfile.lock", "**/Podfile.lock", "pubspec.lock", "**/pubspec.lock"]
 

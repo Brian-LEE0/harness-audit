@@ -5,7 +5,7 @@
 - lockfile_flags：依存の導入で lock ファイルを守らせる指定（--locked・--frozen-lockfile・npm ci）が無い行
 - ci_actions：GitHub Actions のコミット SHA で固定していない uses・permissions の無いワークフロー・
   timeout-minutes の無いジョブ・pull_request_target
-- mcp_unpinned：.mcp.json で版を固定せずに起動するサーバー（npx -y pkg・uvx pkg・:latest のイメージ）
+- mcp_unpinned：.mcp.json でバージョンを固定せずに起動するサーバー（npx -y pkg・uvx pkg・:latest のイメージ）
 - secret_allowlist：秘密情報のスキャナーが、ファイルやフォルダごと検査から外している指定
 """
 from __future__ import annotations
@@ -176,11 +176,11 @@ def mcp_unpinned(repo: Repo) -> list[dict]:
             else:
                 pinned = bool(re.search(r".@\d", pkg))
             if not pinned:
-                out.append({"server": name, "command": " ".join([cmd, *args])[:160], "why": "版を固定していない"})
+                out.append({"server": name, "command": " ".join([cmd, *args])[:160], "why": "バージョンを固定していない"})
         if base == "docker":
             img = next((a for a in args if ":" in a or "/" in a and not a.startswith("-")), "")
             if img and ("@sha256:" not in img) and (img.endswith(":latest") or ":" not in img.rsplit("/", 1)[-1]):
-                out.append({"server": name, "command": " ".join([cmd, *args])[:160], "why": "イメージが latest か版なし"})
+                out.append({"server": name, "command": " ".join([cmd, *args])[:160], "why": "イメージが latest かバージョンなし"})
         for k, v in (s.get("env") or {}).items():
             if isinstance(v, str) and len(v) >= 20 and not v.startswith("${") and re.search(r"(?i)key|token|secret", k):
                 out.append({"server": name, "command": k, "why": "env に秘密情報らしい値を直接書いている"})

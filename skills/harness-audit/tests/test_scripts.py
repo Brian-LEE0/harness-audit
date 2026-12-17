@@ -138,6 +138,26 @@ class AuditTest(unittest.TestCase):
             self.assertEqual([x["server"] for x in p["mcp_unpinned"]], ["a"])
             self.assertEqual([x["path"] for x in p["secret_allowlist"]], ["(^|/)vendor/", "x.toml"])
 
+    def test_complexity_finds_duplicates_and_stale_refs(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "src/app.py", "")
+            _write(repo, "CLAUDE.md", "# x\n\n- 外部 API の呼び出しには必ずタイムアウトを 30 秒で設定する\n"
+                   "- 手順は `src/app.py` と `docs/old-guide.md` を見る\n"
+                   "- 例外：ただしバッチ処理は除く\n\n```\n- コードブロックの中は数えない\n```\n")
+            _write(repo, ".claude/rules/api.md", "---\npaths: [\"api/**/*.py\"]\n---\n"
+                   "- 外部 API の呼び出しには必ずタイムアウトを 10 秒で設定する\n")
+            r = _audit(repo, "--print", "complexity")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            x = json.loads(r.stdout)
+            self.assertEqual(x["always_loaded_statements"], 3)
+            pair = x["near_duplicates"][0]
+            self.assertFalse(pair["same_file"])
+            self.assertEqual({pair["a"], pair["b"]}, {"CLAUDE.md:3", ".claude/rules/api.md:4"})
+            self.assertEqual([s["ref"] for s in x["stale_refs"]], ["docs/old-guide.md"])
+            self.assertEqual(x["dead_rule_paths"], [{"path": ".claude/rules/api.md", "paths": ["api/**/*.py"],
+                                                     "all_dead": True}])
+
     def test_stub_task_is_not_counted_as_found(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)

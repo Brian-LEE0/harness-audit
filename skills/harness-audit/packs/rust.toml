@@ -52,7 +52,7 @@ text = ['--locked', '--frozen']
 id = "rs-msrv"
 stage = "define"
 concern = "tech-stack"
-what = "最低限サポートする Rust の版（rust-version）か、ツールチェーンの版を固定している"
+what = "最低限サポートする Rust のバージョン（rust-version）か、ツールチェーンのバージョンを固定している"
 files = ["rust-toolchain.toml", "rust-toolchain"]
 text = ['rust-version\s*=', 'cargo-msrv']
 

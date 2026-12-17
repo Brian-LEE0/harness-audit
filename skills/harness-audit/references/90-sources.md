@@ -93,7 +93,7 @@
 
 ## 変更の仕様・ブランチ・コミット・PR
 
-2026-12 に各ページを開いて確かめた。道具の版とコマンドの名前は変わりやすいので、使う前に最新の版を確かめる。
+2026-12 に各ページを開いて確かめた。ツールのバージョンとコマンドの名前は変わりやすいので、使う前に最新のバージョンを確かめる。
 
 - OpenSpec（2.x、`docs/concepts.md`・`docs/cli.md`・`docs/writing-specs.md`）：https://github.com/Fission-AI/OpenSpec
 - OpenSpec — 2.x への移行：https://openspec.dev/docs/upgrade-to-2

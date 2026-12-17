@@ -55,7 +55,7 @@ text = ['enforce-module-boundaries', 'visibility\s*=', 'dependency-cruiser', 'sy
 id = "mono-version-sync"
 stage = "enforce"
 concern = "tech-stack"
-what = "メンバー間で依存の版をそろえている（catalog・syncpack・version catalog・Bazel の MODULE.bazel）"
+what = "メンバー間で依存のバージョンをそろえている（catalog・syncpack・version catalog・Bazel の MODULE.bazel）"
 text = ['re:(?m)^catalogs?\s*:', 'syncpack', 'workspace:\*', 're:(?m)^\[workspace\.dependencies\]']
 
 [[probe]]

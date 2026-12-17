@@ -13,7 +13,7 @@
 
 - モジュール：`{{modules/<名前>}}`。root は `{{live/<環境>/<スタック>}}` に置き、resource を直接書かずモジュールを呼ぶ
 - state：{{S3 ＋ ロック、環境ごとに分ける}}
-- 版の固定：{{Terraform と provider の版を固定（.terraform.lock.hcl をコミット）}}
+- バージョンの固定：{{Terraform と provider のバージョンを固定（.terraform.lock.hcl をコミット）}}
 - お手本：`{{modules/log-bucket}}`。新しいモジュールは `{{task tf:module:new}}`
 
 ## ネットワーク

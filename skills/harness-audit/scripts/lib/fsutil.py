@@ -56,7 +56,9 @@ def _excluded(rel: str, exclude: list[str]) -> bool:
     parts = rel.split("/")
     for pat in exclude:
         if "/" in pat:
-            if rel == pat or rel.startswith(pat.rstrip("/") + "/"):
+            # 子フォルダの中の .claude/worktrees なども外す（入れ子のプロジェクトがそれぞれ worktree を持つ）
+            p = pat.strip("/")
+            if rel == p or rel.startswith(p + "/") or rel.endswith("/" + p) or f"/{p}/" in rel:
                 return True
         elif pat in parts:
             return True

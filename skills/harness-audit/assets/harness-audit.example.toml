@@ -15,6 +15,7 @@ claude_md_lines = 200
 rule_file_lines = 80
 skill_md_lines = 500
 always_loaded_lines = 600
+always_loaded_rules = 150   # 常に読み込まれる規則の文（箇条書きの項目と表の行）の目安
 max_hops = 1            # エントリーポイントから規則の正本まで、リンクをたどってよい回数
 
 [rules]

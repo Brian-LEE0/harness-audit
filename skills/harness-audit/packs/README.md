@@ -7,7 +7,7 @@
 | ファイル | 対象 | 検出の手がかり |
 |---|---|---|
 | `common.toml` | すべてのリポジトリ | 常に使う |
-| `backend.toml` | バックエンドの共通部分と、Python・Node・Go・Ruby・PHP・Elixir の道具 | ルートかワークスペースのメンバーのマニフェスト（`pyproject.toml`・`go.mod`・`pom.xml`・`*.csproj`・`Cargo.toml` など） |
+| `backend.toml` | バックエンドの共通部分と、Python・Node・Go・Ruby・PHP・Elixir のツール | ルートかワークスペースのメンバーのマニフェスト（`pyproject.toml`・`go.mod`・`pom.xml`・`*.csproj`・`Cargo.toml` など） |
 | `frontend.toml` | React・Vue・Svelte・Angular | 部品のファイルが 3 つ以上 |
 | `jvm.toml` | Java・Kotlin・Scala | `pom.xml`・`build.gradle*`・`settings.gradle*`・`build.sbt` |
 | `dotnet.toml` | C#・F# | `*.sln`・`*.slnx`・`*.csproj`・`global.json` |
@@ -52,7 +52,7 @@
 | `id` | 項目の ID。パックごとの短い接頭辞を付けた kebab-case（`be-`・`fe-`・`tf-`・`k8s-` など）。全パックで重複させない |
 | `stage` | `define`（①）・`start`（②）・`deliver`（③）・`enforce`（④）・`measure`（⑤） |
 | `concern` | 関心事（`references/20-concerns/` のファイル名） |
-| `what` | 何を期待するか。別の言語・道具で同じことをする方法があれば、括弧の中に並べる |
+| `what` | 何を期待するか。別の言語・ツールで同じことをする方法があれば、括弧の中に並べる |
 | `files` | どれか 1 つに一致するファイルがあれば見つかったとする glob |
 | `text` | どれか 1 つが一致すれば見つかったとする正規表現（下の「パターンの書き方」） |
 | `scope` | `text` を探す範囲。`config`（既定。CI・タスクランナー・設定・ゲート）、`code`（IaC やソースも含む）、`docs`（文書） |
@@ -105,6 +105,6 @@ probe の質問と task の課題の候補。対象リポジトリに合わせ�
 
 **1 語だけで決め手にならない語は、組み合わせで探す。** 層の名前（`staging` は環境名にも使う、`gold` は一般の語）、`contract`、`timeout` のような語は、単独で探すと別の意味の箇所で見つかってしまう。2 つ以上の層の名前が近くにあること、`contract:` の直後に `enforced: true` があること、のように形で絞る。
 
-**同じことをする道具を並べる。** `what` に言語ごとの代わりを書き、`text` にもその道具を並べる（Python の ruff と Go の golangci-lint・go vet、JVM の Spotless・Checkstyle・detekt など）。言語によって不要な項目には `langs` を付け、ほかの言語で ○ と表示されないようにする。
+**同じことをするツールを並べる。** `what` に言語ごとの代わりを書き、`text` にもそのツールを並べる（Python の ruff と Go の golangci-lint・go vet、JVM の Spotless・Checkstyle・detekt など）。言語によって不要な項目には `langs` を付け、ほかの言語で ○ と表示されないようにする。
 
 ロックファイル（`*.lock`・`*-lock.yaml`・`*.lock.hcl` など）と生成されたファイルは、スクリプトがすべての検索の対象から外す。ロックファイルがあるかどうかは `files` で見る。

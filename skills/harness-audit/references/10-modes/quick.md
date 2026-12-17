@@ -37,10 +37,15 @@ python <スキル>/scripts/audit.py quick <対象リポジトリ> --out <作業�
 | `pitfalls.deny_gaps` | deny で片方だけ止めている操作の組（`terraform apply` と `destroy` など）と、PowerShell ツールを有効にしているのに `PowerShell(...)` の deny が無いこと | ④ |
 | `pitfalls.lockfile_flags` | lock ファイルを守らせない依存の導入（`uv sync`・`pnpm install`・`npm install` に `--locked` などが無い行） | ④ |
 | `pitfalls.ci_actions` | コミット SHA で固定していない `uses:`・先頭に `permissions:` の無いワークフロー・`timeout-minutes` の無いジョブ・`pull_request_target` | ④ |
-| `pitfalls.mcp_unpinned` | `.mcp.json` の版を固定していないサーバーと、`env` に直接書いた秘密情報らしい値 | ④ |
+| `pitfalls.mcp_unpinned` | `.mcp.json` のバージョンを固定していないサーバーと、`env` に直接書いた秘密情報らしい値 | ④ |
 | `pitfalls.secret_allowlist` | 秘密情報のスキャナーが検査から外しているパス | ④ |
+| `complexity.always_loaded_statements` | 常に読み込まれる文書にある規則の文の数（箇条書きの項目と表の行）と、目安（`budgets.always_loaded_rules`、既定 150）を超えたか | ③ |
+| `complexity.exception_heavy`・`deep_nesting` | 規則の 5 つに 1 つ以上が例外や条件（「ただし」「を除き」「unless」）を含む文書と、箇条書きが 4 段以上の文書 | ① |
+| `complexity.near_duplicates` | 言い回しが似た規則の組（文字の 3-gram の重なりが 0.6 以上）。別のファイルにある組を先に出す。値だけ違う組は食い違いの疑い | ① |
+| `complexity.stale_refs` | ハーネスの文書がバッククォートで指すのに、リポジトリに無いファイル・フォルダ | ① |
+| `complexity.dead_rule_paths` | `paths` の glob がどのファイルにも当てはまらない規則（全部当てはまらなければ、その規則は読み込まれない） | ③ |
 | `enforcement.claude_settings` | `permissions` と `hooks`、管理設定で hooks が無効か | ④ |
-| `enforcement.must_coverage` | 必須の規則のうち、ID がゲート・CI・台帳のセンサー欄に出てくるものの割合（推定） | ④⑤ |
+| `enforcement.must_coverage` | 必須の規則のうち、ID がゲート・CI・台帳の `sensor` 欄に出てくるものの割合（推定） | ④⑤ |
 | `enforcement.fix_messages` | 失敗メッセージに直し方を書いているゲートの割合（推定） | ④ |
 | `measure.measurement` | 基準値・許可リスト・例外・カバレッジの下限などのファイル | ⑤ |
 | `measure.nfr` | 仕様の中の SLO・可用性などの記述と、監視・負荷試験のコード | spec |
@@ -78,7 +83,7 @@ ID が出てくるだけで実際には検査していない、ということ�
 
 #### 判定例
 - 合格（所見は本物）：`must_coverage` が 0.8。必須の ID から 5 件を選んで開くと、5 件とも `scripts/checks/` に ID 名の関数があり、違反時に終了コード 1 を返す → 値をそのまま使う。
-- 不合格（誤検知）：`must_coverage` が 0.9 だが、ID が出てくるのは `docs/rules-index.md` の台帳だけで、センサー欄には「レビューで確認」と書いてある → 実際の割合は 0。値を使わず、開いて数えた割合を書く。
+- 不合格（誤検知）：`must_coverage` が 0.9 だが、ID が出てくるのは `docs/rules-index.md` の台帳だけで、検査欄には「レビューで確認」と書いてある → 実際の割合は 0。値を使わず、開いて数えた割合を書く。
 - 境界：5 件中 3 件は検査があり、2 件はゲートのコメントに ID が書いてあるだけ → 開いた件数の割合（60%）で報告し、推定の値と違うことを書く。サンプルが 5 件より少なければ、割合ではなく件数で書く。検査の無い 2 件が「レビューで確認」で十分な規則なら、それを分母から外して報告する判断もある。外したときは理由を書く。
 
 ### `ci.platform_mismatch`
@@ -101,7 +106,7 @@ ID が出てくるだけで実際には検査していない、ということ�
 #### 判定例
 - 合格：コピーで `src/api/` から `src/infra/db.py` を直接 import する 1 行を入れ、`task verify` を実行したら `check_layers.py` が `[ARCH-002]` で失敗し、直し方も出た → ④の「検出する」は合格。入れた違反と出たメッセージを付録に書く。
 - 不合格：コピーで 6 MB のファイルを入れて `pre-commit run --all-files` を実行したら、`check-added-large-files` が何も言わなかった（`--enforce-all` が無く、`--all-files` では既存のファイルを見ない）→ 不合格。定義を読んだだけで付けた点を下げる。
-- 不合格：衛生検査のスクリプトが `check-merge-conflict` を引数なしで呼んでいる。コピーのファイルに `<<<<<<< HEAD` の行を入れて完了の定義のコマンドを実行したら通った → 不合格。この検査は通常のコミットでは一度も動かない。確かめた欠陥の一覧に、スクリプトの該当行と一緒に書く。
+- 不合格：pre-commit-hooks の検査をまとめて呼ぶスクリプトが `check-merge-conflict` を引数なしで呼んでいる。コピーのファイルに `<<<<<<< HEAD` の行を入れて完了の定義のコマンドを実行したら通った → 不合格。この検査は通常のコミットでは一度も動かない。確かめた欠陥の一覧に、スクリプトの該当行と一緒に書く。
 - 境界：コミットメッセージの検査は `commit-msg` の hook で、CI には同じ検査が無い。コピーで `git commit -m "fix"` を実行したら止まった → 手元で hook を入れた人のコミットは止まるが、入れていない人と CI では止まらない。④は 2〜3 点にし、CI でも同じ検査をする案を書くことが多い。
 
 ## 4. 採点する

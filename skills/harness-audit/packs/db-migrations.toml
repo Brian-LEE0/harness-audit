@@ -15,7 +15,7 @@ detect = [
 id = "mig-tool"
 stage = "start"
 concern = "structure"
-what = "マイグレーションを道具で作り、SQL を手作業で書き換えない手順が決まっている（生成コマンドが文書にある）"
+what = "マイグレーションをツールで作り、SQL を手作業で書き換えない手順が決まっている（生成コマンドが文書にある）"
 scope = "docs"
 text = ['alembic\s+revision', 'rails\s+g(enerate)?\s+migration', 'dotnet\s+ef\s+migrations\s+add', 'sqlx\s+migrate\s+add', 'goose\s+create', 'prisma\s+migrate\s+dev', 'drizzle-kit\s+generate', 'flyway', 'liquibase', 'atlas\s+migrate\s+diff']
 

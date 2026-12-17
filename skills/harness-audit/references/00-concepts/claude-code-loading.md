@@ -18,7 +18,7 @@
   - 切り替えは `/config` の Project instructions か、設定ファイルの `pluginConfigs` の `cc-plugin-agents-md@builtin`（v2.1.285 より前は `agents-md@builtin`）の `options.instructionFiles`。値は `claude-md-or-agents-md`（既定）・`claude-md-and-agents-md`（両方。各フォルダで CLAUDE.md の後に AGENTS.md）・`claude-md`・`managed-only`
   - `pluginConfigs` が読まれるのは、ユーザー全体の `~/.claude/settings.json`・`--settings` で渡したファイル・管理設定だけである。リポジトリの `.claude/settings.json` や `settings.local.json` に書いても無視される。リポジトリに書いてあるだけで「両方読み込む設定になっている」と判定しない
   - したがって欠陥になるのは「AGENTS.md だけがある」ことではなく、次の 3 つである。CLAUDE.md と AGENTS.md の両方があるのに `@AGENTS.md` が無く、`claude-md-and-agents-md` も各自のユーザー設定か管理設定に入っていない。チームに v2.1.277 より古い CLI が残っている。どの文書が読み込まれるかを `/context all` で確かめていない
-  - どの AI でも共通に読む文書を AGENTS.md にし、Claude Code 固有の設定を CLAUDE.md に書く構成なら、CLAUDE.md の先頭に `@AGENTS.md` を書くのが最も版に左右されない
+  - どの AI でも共通に読む文書を AGENTS.md にし、Claude Code 固有の設定を CLAUDE.md に書く構成なら、CLAUDE.md の先頭に `@AGENTS.md` を書くのが最もバージョンに左右されない
 - 読み込まれても従うとは限らない：CLAUDE.md と規則は、システムプロンプトのあとにユーザーのメッセージとして渡される。公式文書も、厳密に従う保証は無いとしている。必ず守らせたい規則は④（hooks・deny・CI）で止める。①〜③が満点でも④が無い規則は、守られない前提で採点する
 - 大きさの上限：子フォルダの CLAUDE.md と、パスが合ったときに読み込まれる規則は、1 ファイルあたり先頭の 40,000 文字（文脈 200K のモデルの場合）しか渡されず、残りは「続きを読む」という注記になる。4 MiB を超えるファイルは読み込まれない。公式文書は CLAUDE.md を 200 行以内にするよう勧めている。大事な規則がファイルの後半にあるなら、③を減点する
 - `paths:` の書式：YAML のリストか、カンマ区切りの文字列で glob を書く。パターンは `.claude` を含むフォルダからの相対パスである。YAML として読めない frontmatter は、`paths:` が無いものとして扱われ、常に読み込まれる（範囲を絞るつもりが逆になる）。パスが合った規則が読み込まれるのは、そのファイルを Read・Write・Edit したとき（Bash の `cat`・`head` を含む）である。監査では、`/context all` で実際に読み込まれることを確かめたかを問う。確かめていなければ③は 4 点を上限にする。frontmatter の読み取りエラーは `claude --debug` で見える
@@ -73,7 +73,7 @@ hooks の代わりになる手段は次のとおり。④自動検査はこれ�
 
 ## 新しいセッションの作り方（probe・task）
 
-- `claude -p` で起動する。`--setting-sources project,local` を付けると、ユーザー全体の設定を読み込まない。ただし、ユーザー全体の `~/.claude/CLAUDE.md` は読み込まれる（2026-12-15、CLI 2.1.314 で実測）。版によって違いうるので、`context-freshness` の質問で毎回確かめる（`../10-modes/probe.md`）
+- `claude -p` で起動する。`--setting-sources project,local` を付けると、ユーザー全体の設定を読み込まない。ただし、ユーザー全体の `~/.claude/CLAUDE.md` は読み込まれる（2026-12-15、CLI 2.1.314 で実測）。バージョンによって違いうるので、`context-freshness` の質問で毎回確かめる（`../10-modes/probe.md`）
 - `--bare` は CLAUDE.md・自動メモリ・hooks・skills・サブエージェント・MCP の読み込みを止める。ハーネスの効果を測る目的には使わない
-- `claude -p` では、JSON として読めない設定ファイルや型の合わない設定ファイルは、ファイルごと無視される。hooks も権限の規則もサンドボックスの設定も効かない（対話のセッションならエラーの画面が出る）。probe・task の前に `claude doctor` で、どの設定ファイルが無視されたかを確かめる
+- `claude -p` では、JSON として読めない設定ファイルや型の合わない設定ファイルは、ファイルごと無視される。hooks も権限の規則もサンドボックスの設定も適用されない（対話のセッションならエラーの画面が出る）。probe・task の前に `claude doctor` で、どの設定ファイルが無視されたかを確かめる
 - ハーネスを外して比べる（アブレーション）ときは、対象のコピーから AGENTS.md・CLAUDE.md・`.claude/rules/` などを消し、同じ質問や課題を実行する。`scripts/probe_run.py --ablate` と `scripts/task_run.py --ablate` がこれを行う

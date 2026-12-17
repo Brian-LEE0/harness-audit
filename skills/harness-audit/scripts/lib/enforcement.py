@@ -355,7 +355,7 @@ def analyze(repo: Repo, inv: dict, cfg: dict, occurrences: dict) -> dict:
         "ask_count": sum(len(s["ask"]) for s in inv["claude_settings"].values()),
     }
 
-    # 必須の規則のうち、ゲート・CI・台帳のセンサー欄で ID が出てくるものの割合（推定）
+    # 必須の規則のうち、ゲート・CI・台帳の `sensor` 欄で ID が出てくるものの割合（推定）
     enforce_files = set(gates) | set(runners)
     registry = match_any(repo, ["**/rules.yaml", "**/rules.yml", "**/RULE_GATE_MAP.md"])
     must = []

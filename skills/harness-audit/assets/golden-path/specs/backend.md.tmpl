@@ -19,7 +19,7 @@
 | URL | {{複数形の名詞、kebab-case（/order-items/{id}）}} | {{Spectral}} |
 | エラー応答 | {{RFC 9457（application/problem+json）。`type` は `/errors/<名前>`}} | {{契約テスト}} |
 | ページ分割 | {{カーソル方式。`?cursor=&limit=`、limit の上限 100}} | {{Spectral}} |
-| 版の上げ方 | {{URL に /v1。破壊的変更は新しい版で}} | {{oasdiff}} |
+| バージョンの上げ方 | {{URL に /v1。破壊的変更は新しいバージョンで}} | {{oasdiff}} |
 | 認証 | {{Bearer トークン（OIDC）。権限の判定はサービス層}} | {{...}} |
 | 冪等性 | {{作成の POST は `Idempotency-Key` を受け付ける}} | {{...}} |
 | 日時 | {{ISO 8601、タイムゾーン付き（UTC で返す）}} | {{...}} |

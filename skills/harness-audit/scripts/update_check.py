@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""公開リポジトリに新しい版があるかを確かめ、利用者が同意したときだけ更新する。
+"""公開リポジトリに新しいバージョンがあるかを確かめ、利用者が同意したときだけ更新する。
 
 使い方:
   python update_check.py            # 確かめるだけ（JSON を出す。何も書き換えない）
-  python update_check.py --apply    # 最新の版で置き換える（前の版はバックアップに残す）
+  python update_check.py --apply    # 最新のバージョンで置き換える（前のバージョンはバックアップに残す）
   python update_check.py --lint     # 公開する前に VERSION を検査する（書式・未来の日付・CHANGELOG の先頭）
 
-版の付け方：公開した日の YYYY.MM.DD。同じ日の 2 回目以降は YYYY.MM.DD.N（N = 1, 2, ...）。
+バージョンの付け方：公開した日の YYYY.MM.DD。同じ日の 2 回目以降は YYYY.MM.DD.N（N = 1, 2, ...）。
 
 確かめられないとき（ネットワークが無いなど）は status = "unknown" を出して終わる。
 監査そのものは止めない。
@@ -38,7 +38,7 @@ OPT_OUT_ENV = "HARNESS_AUDIT_NO_UPDATE_CHECK"
 TIMEOUT = 5
 
 
-# 誤って未来の日付で公開した版。2026.12.15.1・2026.12.15.2 に読み替えた
+# 誤って未来の日付で公開したバージョン。2026.12.15.1・2026.12.15.2 に読み替えた
 WITHDRAWN = {"2026.12.16", "2026.12.17"}
 VERSION_RE = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})(?:\.([1-9]\d*))?$")
 
@@ -48,7 +48,7 @@ def parse_version(s: str) -> tuple[int, ...]:
 
 
 def is_future(v: tuple[int, ...]) -> bool:
-    """版の日付が明日より後なら True（時差の分は 1 日の余裕を見る）。"""
+    """バージョンの日付が明日より後なら True（時差の分は 1 日の余裕を見る）。"""
     if len(v) < 3:
         return False
     try:
@@ -107,7 +107,7 @@ def check() -> dict:
     lv, rv = parse_version(local or "0"), parse_version(remote)
     local_future = is_future(lv) or local in WITHDRAWN
     if local_future:
-        out["note"] = "手元の版の日付が未来になっている（以前の誤った版）。公開リポジトリの版と違えば更新を案内する"
+        out["note"] = "手元のバージョンの日付が未来になっている（以前の誤ったバージョン）。公開リポジトリのバージョンと違えば更新を案内する"
     if rv > lv or (local_future and rv != lv):
         out["status"] = "update-available"
         try:
@@ -141,7 +141,7 @@ def apply() -> dict:
         new_dir = roots[0] / "skills" / "harness-audit" if roots else None
         if not new_dir or not (new_dir / "SKILL.md").exists():
             info["applied"] = False
-            info["reason"] = "取得した版に SKILL.md が無い"
+            info["reason"] = "取得したバージョンに SKILL.md が無い"
             return info
         # バックアップは skills/ の外に置く。skills/ の中に置くと、同じ名前の skill が 2 つ読み込まれる
         backup = SKILL_DIR.parent.parent / "skill-backups" / f"{SKILL_DIR.name}-{time.strftime('%Y%m%d-%H%M%S')}"
@@ -153,7 +153,7 @@ def apply() -> dict:
             # 途中で失敗したら、バックアップから元に戻す
             _replace_contents(SKILL_DIR, backup)
             info["applied"] = False
-            info["reason"] = f"置き換えの途中で失敗したので元の版に戻した：{e}"
+            info["reason"] = f"置き換えの途中で失敗したので元のバージョンに戻した：{e}"
             info["backup"] = str(backup)
             return info
     info["applied"] = True
@@ -173,7 +173,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--apply", action="store_true", help="新しい版があれば置き換える")
+    ap.add_argument("--apply", action="store_true", help="新しいバージョンがあれば置き換える")
     ap.add_argument("--lint", action="store_true", help="公開する前に VERSION を検査する")
     a = ap.parse_args()
     if a.lint:

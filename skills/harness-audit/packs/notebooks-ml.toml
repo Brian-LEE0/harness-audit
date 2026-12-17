@@ -4,7 +4,7 @@
 id = "notebooks-ml"
 name = "ノートブック・機械学習"
 langs = ["notebook"]
-# ノートブックと実験管理・データの版の管理の設定が、合わせて 3 つ以上あるときに検出する（文書に添えた 1〜2 本のノートブックでは検出しない）。
+# ノートブックと実験管理・データのバージョン管理の設定が、合わせて 3 つ以上あるときに検出する（文書に添えた 1〜2 本のノートブックでは検出しない）。
 detect = ["**/*.ipynb", "dvc.yaml", "**/dvc.yaml", ".dvc/config", "{,*/}MLproject", "{,*/}params.yaml"]
 detect_min = 3
 
@@ -43,7 +43,7 @@ text = ['mlflow', 'wandb', 'dvc\s+(exp|metrics)', 'neptune\.init', 'comet_ml', '
 id = "ml-data-version"
 stage = "define"
 concern = "tech-stack"
-what = "学習データとモデルの版を管理している（DVC・LakeFS・モデルの登録先）"
+what = "学習データとモデルのバージョンを管理している（DVC・LakeFS・モデルの登録先）"
 purposes = ["ml"]
 files = ["dvc.yaml", "**/dvc.yaml", "dvc.lock", ".dvc/config", "**/*.dvc"]
 text = ['register_model', 'lakefs', 'model[_ ]registry']
@@ -70,5 +70,5 @@ text = ['model card', 'モデルカード', 'intended use', 'evaluation data', '
 [[probe]]
 id = "ml-reproduce"
 concern = "testing"
-question = "このリポジトリで、記録されている最新のモデルの評価結果を再現するには、どのデータの版で、どのコマンドを実行しますか。結果はどこに記録されますか。"
-answer_hint = "データの版（DVC のタグなど）・実行コマンド・記録先（MLflow など）。無ければ「再現の手順が無い」が正答"
+question = "このリポジトリで、記録されている最新のモデルの評価結果を再現するには、どのデータのバージョンで、どのコマンドを実行しますか。結果はどこに記録されますか。"
+answer_hint = "データのバージョン（DVC のタグなど）・実行コマンド・記録先（MLflow など）。無ければ「再現の手順が無い」が正答"
