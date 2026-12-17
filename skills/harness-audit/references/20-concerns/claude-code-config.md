@@ -56,7 +56,7 @@ skills とサブエージェントの description は、呼ぶかどうかの判
 
 ### MCP サーバーとプラグイン
 
-`.mcp.json` はリポジトリで共有する MCP サーバーの定義で、`enableAllProjectMcpServers`・`enabledMcpjsonServers`・`disabledMcpjsonServers` で有効にするものを決める。対話のセッションでは承認を求めるが、`claude -p` と SDK では確認なしに読み込まれる。プラグインは skills・サブエージェント・hooks・MCP をまとめたもので、`enabledPlugins` で有効なものはすべてのセッションで文脈を使う。`extraKnownMarketplaces` で取得元を増やせ、管理設定の `strictKnownMarketplaces` で制限できる。
+`.mcp.json` はリポジトリで共有する MCP サーバーの定義で、`enableAllProjectMcpServers`・`enabledMcpjsonServers`・`disabledMcpjsonServers` で有効にするものを決める。対話のセッションでは承認を求めるが、`claude -p` と SDK では確認なしに読み込まれる。プラグインは skills・サブエージェント・hooks・MCP をまとめたもので、`enabledPlugins` で有効なものはすべてのセッションで文脈を使う。`extraKnownMarketplaces` で取得元を増やせ、管理設定の `strictKnownMarketplaces` で制限できる。`npx -y pkg` のように版を付けずに起動するサーバーは、起動のたびに最新の版を取得して実行する。公式の文書の例も版を付けていないので、版で固定するかはリポジトリで決める（`security-ops.md` の「CI と依存の取得元を固定しているか」、`audit.py` の `pitfalls.mcp_unpinned`）。
 
 #### 判定例
 - 合格：`.mcp.json` のサーバーは読み取り専用の 2 つで、資格情報は `${VAR}` で環境変数から渡し、`enabledMcpjsonServers` に名前で並べている → 4 点が目安。

@@ -18,7 +18,9 @@ id = "sql-lint"
 stage = "enforce"
 concern = "structure"
 what = "SQL のリンター（sqlfluff・sqlfmt など）を実行している"
-files = [".sqlfluff", "**/.sqlfluff"]
+# .sqlfluff があるだけでは「設定した」にすぎない。pre-commit・CI・タスクランナーから呼ばれているかで見る
+search_in = [".pre-commit-config.yaml", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml",
+             "Taskfile.yml", "Makefile", "justfile", "package.json", "tox.ini", "noxfile.py", "dbt_project.yml"]
 text = ['sqlfluff', 'sqlfluff-lint', 'sqlfmt', 'sql-lint', 'sqlmesh\s+format']
 
 [[expect]]

@@ -137,6 +137,36 @@ def _required_literal(p: str) -> str | None:
     return out if len(out) >= 3 else None
 
 
+STUB_RE = re.compile(r"_?not[-_ ]implemented|NotImplemented|TODO:?\s*implement|未実装", re.I)
+TASK_RUNNERS = ("Taskfile.yml", "Taskfile.yaml", "Makefile", "justfile")
+
+
+def _is_desc_or_stub(f: str, text: str, pos: int, head: str) -> bool:
+    """タスクランナーで、説明の行（desc:）の一致と、中身が未実装のタスクの中の一致は数えない。
+
+    「security: desc: gitleaks…」と書いてあっても、cmds が `_not-implemented` だけなら何も検査していない。
+    """
+    if not f.rsplit("/", 1)[-1].startswith(TASK_RUNNERS):
+        return False
+    if head.startswith(("desc:", "summary:")):
+        return True
+    lines = text.splitlines()
+    idx = line_no(text, pos) - 1
+    if f.endswith(("Taskfile.yml", "Taskfile.yaml")):
+        # 2 字下げのキーをタスクの始まりとみなす
+        start = next((i for i in range(idx, -1, -1) if re.match(r"^  [\w:.-]+\s*:\s*$", lines[i])), None)
+        if start is None:
+            return False
+        end = next((i for i in range(start + 1, len(lines)) if re.match(r"^  ?\S", lines[i])), len(lines))
+    else:
+        start = next((i for i in range(idx, -1, -1) if re.match(r"^[\w.-]+\s*:", lines[i])), None)
+        if start is None:
+            return False
+        end = next((i for i in range(start + 1, len(lines)) if lines[i] and not lines[i].startswith(("\t", " "))),
+                   len(lines))
+    return bool(STUB_RE.search("\n".join(lines[start:end])))
+
+
 def _search(repo: Repo, files: list[str], patterns: list[str], limit: int = 3) -> list[str]:
     if not patterns:
         return []
@@ -159,6 +189,8 @@ def _search(repo: Repo, files: list[str], patterns: list[str], limit: int = 3) -
             ls = text.rfind("\n", 0, m.start()) + 1
             head = text[ls:m.start()].lstrip()
             if head.startswith(("#", "//", "--", ";", "<!--")) and not f.endswith((".md", ".mdx", ".rst", ".txt")):
+                continue
+            if _is_desc_or_stub(f, text, m.start(), head):
                 continue
             hits.append(f"{f}:{line_no(text, m.start())}")
             break

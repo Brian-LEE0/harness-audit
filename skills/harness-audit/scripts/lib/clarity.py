@@ -71,6 +71,11 @@ def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
     defined: dict[str, set] = defaultdict(set)
     must: set[str] = set()
     scan_docs = set(docs) | set(inv["specs"][:300])
+    # 規則の表を計画書・仕様のフォルダに置くリポジトリもある（docs/plans の規則カタログなど）。
+    # rules.dirs を書かなくても、規則 ID が 0 件にならないように見ておく
+    extra_docs = [f for f in repo.files if f.endswith(".md") and f not in scan_docs and
+                  re.match(r"^(docs/)?(plans?|specs?|rules|conventions|standards|guidelines|adrs?|decisions)/", f)][:300]
+    scan_docs |= set(extra_docs)
     generated = []
     for f in scan_docs:
         text = text_of(repo, f)
@@ -95,6 +100,7 @@ def analyze(repo: Repo, inv: dict, cfg: dict) -> dict:
     rule_ids = {
         "pattern": cfg["rules"]["id_pattern"],
         "total": len(occurrences),
+        "scanned_extra_docs": len(extra_docs),
         "defined": len(defined),
         "must": sorted(must),
         "multi_defined": multi,

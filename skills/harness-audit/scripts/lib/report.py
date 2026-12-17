@@ -98,6 +98,31 @@ def _summary(r: dict, max_list: int) -> str:
                  f"hooks の外でも実行されないもの {len(cs['hook_only'])} 件。deny {cs['deny_count']} 件")
     mc = e["must_coverage"]
     lines.append(f"- 必須の規則のうちゲートで ID が参照されているもの：{mc['with_gate_reference']} / {mc['must_total']}（推定）")
+    p = r.get("pitfalls") or {}
+    if p:
+        ru = p.get("rules_uncovered", [])
+        lines.append("- paths 付きの規則がどれも当てはまらないファイル（手順 3 の候補）：" +
+                     ("; ".join(f"{x['ext']} {x['uncovered']}/{x['files']} 件 {x['examples'][:max_list]}" for x in ru) or "なし"))
+        dg = p.get("deny_gaps", {})
+        if dg.get("pairs"):
+            lines.append("- deny で片方だけ止めている操作：" +
+                         "; ".join(f"`{x['denied']}` は止めるが {x['not_denied']} は止めない" for x in dg["pairs"]))
+        if dg.get("powershell_forced") and dg.get("powershell"):
+            lines.append(f"- PowerShell ツール：{dg['powershell']}")
+        lf = p.get("lockfile_flags", [])
+        lines.append(f"- lock ファイルを守らせない依存の導入：{len(lf)} 件 " +
+                     str([f"{x['file']}:{x['line']}" for x in lf[:max_list]]))
+        ca = p.get("ci_actions", {})
+        if ca.get("workflows"):
+            lines.append(f"- GitHub Actions：コミット SHA で固定していない uses {ca['unpinned_count']} 件・"
+                         f"トップに permissions の無いワークフロー {len(ca['no_top_level_permissions'])} 件・"
+                         f"timeout-minutes の無いジョブ {len(ca['jobs_without_timeout'])} 件・"
+                         f"pull_request_target {len(ca['pull_request_target'])} 件")
+        if p.get("mcp_unpinned"):
+            lines.append("- .mcp.json の注意：" + "; ".join(f"{x['server']}（{x['why']}）" for x in p["mcp_unpinned"][:max_list]))
+        if p.get("secret_allowlist"):
+            lines.append("- 秘密情報のスキャンから外している指定：" +
+                         ", ".join(f"{x['file']}:{x['line']} `{x['path']}`" for x in p["secret_allowlist"][:max_list]))
     n = r["measure"]["nfr"]
     lines.append(f"- 非機能要件の記述：{n['spec_mentions_total']} 行（数値と単位があるものの割合 {n['measurable_ratio']}）")
     lines.append("- 非機能要件のコード上の形跡：" +

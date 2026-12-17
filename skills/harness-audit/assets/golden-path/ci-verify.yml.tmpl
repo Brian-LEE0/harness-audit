@@ -2,6 +2,8 @@
 # 置き場所：.github/workflows/verify.yml
 # GitLab なら .gitlab-ci.yml に同じコマンドの job を書く。CI の定義はリモートの種類に合わせる。
 # ブランチ保護で、この job を必須のチェックにする。必須にしないとマージは止まらない。
+# uses: のタグ（@v4）は、作るときにコミット SHA に置き換え、タグをコメントに残す（例：actions/checkout@<SHA> # v4）。
+# SHA の更新は Dependabot（.github/dependabot.yml の package-ecosystem: github-actions）に任せる。
 name: verify
 
 on:
@@ -28,6 +30,7 @@ jobs:
   branch-name:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: ブランチ名の検査
         env:
@@ -42,6 +45,7 @@ jobs:
   commit-messages:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,5 +53,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: {{22}}
-      - run: npm install --no-save @commitlint/cli @commitlint/config-conventional
+      # 版を固定する。package.json に commitlint があるなら、ここは npm ci にする
+      - run: npm install --no-save @commitlint/cli@{{19}} @commitlint/config-conventional@{{19}}
       - run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose

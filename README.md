@@ -8,7 +8,7 @@ The "harness" is everything a repository gives an AI agent to read, follow, and 
 
 It does two things:
 
-1. **Audit** an existing harness: first hunt for verified defects (instruction files checked against code, gates tested by injecting violations into a copy, rules checked against linter configs), then produce an evidence-backed scorecard (`file:line`) with 3–5 prioritized recommendations.
+1. **Audit** an existing harness: first hunt for verified defects (instruction files checked against code, gates tested by injecting violations into a copy, rules checked against linter configs, the done command compared with pre-commit and CI). The quick script also lists config-gap candidates to check: files no path-scoped rule covers, one-sided `permissions.deny` pairs (`terraform apply` denied but not `destroy`), installs that do not enforce the lockfile, GitHub Actions not pinned to a SHA or missing `permissions`/`timeout-minutes`, unpinned MCP servers, and secret-scanner allowlists. It then produces an evidence-backed scorecard (`file:line`) with 3–5 prioritized recommendations.
 2. **Build** a harness where none exists. It first decides what the repository is for (web service, API, library, data pipeline, IaC, and 9 more types), then creates a harness and system specs that fit that purpose.
 
 > The skill's instructions and reference files are written in **Japanese**. Claude reads them in any language, and you can talk to it in English, Japanese, or Korean.
@@ -132,7 +132,9 @@ skills/harness-audit/
 
 ## Evaluation
 
-On 6 tasks (4 audits, 2 builds) run with and without the skill and graded by 3 grader agents, the pass rate was 92% with the skill and 54% without. On content-only checks the gap was 25 points. Runs took 64% more time and 43% more tokens. Each condition was run once, so variance has not been measured yet.
+On 7 tasks (5 audits, 2 builds) run with and without the skill, the assertion pass rate was 93% vs 41% for audits and 100% vs 61% for builds. Without the skill, builds disabled CI and treated a draft plan as approved.
+
+Assertions saturate on audits, so audits are also scored by defect recall: the share of a verified list of real defects (8–20 per repository) that the report states. Over the latest four audit runs, mean recall was 0.73 with the skill and 0.71 without. With the skill, reports had 0 wrong line citations out of about 115 checked, and found 13 defects that were not on the list before. Each condition was run once, so differences of one or two defects per repository are within run-to-run variation. Runs with the skill take about 1.6× the tokens of runs without it.
 
 Generality was checked on 10 public repositories (Go, Java, .NET, Rust, TypeScript, dbt, Terraform, Helm, docs-only). Stack misdetections went from 8 to 0.
 

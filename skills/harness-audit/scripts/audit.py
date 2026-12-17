@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lib import clarity, config, delivery, enforcement, inventory, measure, packs, report  # noqa: E402
+from lib import clarity, config, delivery, enforcement, inventory, measure, packs, pitfalls, report  # noqa: E402
 from lib.fsutil import scan  # noqa: E402
 
 
@@ -46,6 +46,7 @@ def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
     gate_files = list(enf["gates"]["referenced"].keys()) + enf["gates"]["unreferenced"]
     spec_files = inv["specs"] or [f for f in repo.files if f.endswith(".md") and f.startswith("docs/")][:2000]
     meas = measure.analyze(repo, spec_files)
+    pits = pitfalls.analyze(repo, inv)
     purposes = purpose or list((cfg.get("purpose") or {}).get("kind") or [])
     if isinstance(purposes, str):
         purposes = [purposes]
@@ -61,7 +62,7 @@ def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
                  "files_scanned": len(repo.files), "seconds": round(time.time() - t0, 1),
                  "note": "機械判定は推定を含む。採点に使う前に根拠のファイルを開いて確かめる"},
         "inventory": inv, "delivery": deliv, "clarity": clar, "enforcement": enf,
-        "measure": meas, "stacks": stacks,
+        "measure": meas, "pitfalls": pits, "stacks": stacks,
         "languages": langs, "unpacked_languages": packs.unpacked_languages(stacks, langs),
         "purposes": purposes,
     }

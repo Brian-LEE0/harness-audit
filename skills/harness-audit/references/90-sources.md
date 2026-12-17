@@ -24,6 +24,18 @@
 - Claude Code — Plugins：https://code.claude.com/docs/en/plugins/overview
 - Claude Code — Output styles：https://code.claude.com/docs/en/output-styles
 - Claude Code — Sandboxing：https://code.claude.com/docs/en/sandboxing
+- Claude Code — Tools reference（Git Bash がある Windows では `Bash` の deny で PowerShell ツールが無効になる。`PowerShell(...)` の規則）：https://code.claude.com/docs/en/tools-reference ・ https://code.claude.com/docs/en/permissions
+
+## 依存と CI の取得元・外部の内容
+
+- GitHub — Security hardening for GitHub Actions（actions をコミット SHA で固定する）：https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
+- GitHub — Workflow syntax（`permissions`・`timeout-minutes`）：https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions
+- uv — Locking and syncing（`--locked`・`--frozen`）：https://docs.astral.sh/uv/concepts/projects/sync/
+- pnpm — install（`--frozen-lockfile`。CI では既定で有効）：https://pnpm.io/cli/install
+- npm — npm ci：https://docs.npmjs.com/cli/v10/commands/npm-ci
+- gitleaks（`[[allowlists]]` の `paths`）：https://github.com/gitleaks/gitleaks
+- MCP — Security best practices（手元で動かす MCP サーバーは、取得して実行するプログラムである）：https://modelcontextprotocol.io/specification/draft/basic/security_best_practices
+- Simon Willison — The lethal trifecta for AI agents：https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
 
 ## コメント
 

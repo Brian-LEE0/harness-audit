@@ -45,6 +45,10 @@ AI のセッションが、秘密情報を書き込んだり、本番に直接�
 
 `permissions.deny` は前方一致で判定するので、空白の違い・`cd x && コマンド` のような複合コマンド・環境変数を前に付けた形・別名のスクリプトは拒否できない。hooks で補っているなら、その hooks が実際に動く環境かを確かめる（`../00-concepts/claude-code-loading.md`）。動かないなら、CI とクラウド側の権限（本番に書ける資格情報をセッションに渡さない）で補っているかを見る。
 
+片方だけを止めている組も見る。`terraform apply` を止めても `terraform destroy`・`terraform state rm` が通れば、同じく本番を壊せる。`kubectl apply` と `kubectl delete`、`dbt run` と `dbt build`・`dbt seed` も同じ組である。`audit.py` の `pitfalls.deny_gaps.pairs` に候補が出る。
+
+Windows では PowerShell ツールにも注意する。`Bash(...)` の deny は PowerShell ツールのコマンドには当たらない。ただし Git Bash がある Windows では、`Bash(...)` の deny が 1 つでもあると、そのセッションでは PowerShell ツール自体が無効になる。抜け道になるのは、`CLAUDE_CODE_USE_POWERSHELL_TOOL=1` で PowerShell ツールを有効にしていて、`PowerShell(terraform apply *)` のような deny が無いときである（`pitfalls.deny_gaps.powershell`）。
+
 #### 判定例
 - 合格：deny に加え、手元の資格情報は読み取り専用の IAM ロールで、本番への書き込みは CI の OIDC ロールだけができる → 合格。抜け道があっても本番には書けない。
 - 不合格：deny は `Bash(terraform apply:*)` だけで、`cd infra && terraform apply` や `TF_LOG=1 terraform apply` は拒否できず、補うはずの hooks は組織設定で無効 → 不合格。
@@ -77,7 +81,42 @@ AI のセッションは、調べやすくするために、リクエストや�
 - 不合格：規則が無く、`logger.info(f"request: {request}")` がヘッダーごとリクエストを出している → 不合格。
 - 境界：一覧は書いてあるが検査は無い → 一部合格。個人情報を扱わず、ログを外部に送らない社内ツールなら、一覧とレビューで足りることが多い。
 
+### CI と依存の取得元を固定しているか
+
+AI のセッションは、依存の追加や CI の変更を気軽に行う。取得元が固定されていないと、同じ変更でも実行のたびに別のコードが入る。次の 4 つを見る（`audit.py` の `pitfalls.ci_actions`・`pitfalls.lockfile_flags`・`pitfalls.mcp_unpinned`）。
+
+- GitHub Actions の `uses:` を、タグ（`@v4`）ではなくコミット SHA で固定しているか。GitHub の公式の手引きも SHA での固定を勧めている。Dependabot の `package-ecosystem: github-actions` で SHA を更新しているか
+- ワークフローの先頭に `permissions:` を書いて、トークンの権限を最小にしているか。ジョブに `timeout-minutes` があるか。無いと、止まらないジョブが上限まで動き続ける。`pull_request_target` で外部の PR のコードを動かしていないか
+- 依存の導入で lock ファイルを守らせているか（`uv sync --locked`・`pnpm install --frozen-lockfile`・`npm ci`・`cargo build --locked`）。守らせないと、セットアップのたびに lock ファイルが書き換わり、セッションごとに違う版で動く
+- `.mcp.json` の MCP サーバーを版つきで起動しているか（`npx -y pkg@1.2.3`）。版の無い `npx -y pkg` は、起動のたびに最新の版を取得して実行する。`claude -p` では承認なしで読み込まれる（`claude-code-config.md` の「MCP サーバーとプラグイン」）
+
+#### 判定例
+- 合格：`uses:` はすべてコミット SHA で、Dependabot が週に 1 回更新し、各ワークフローの先頭に `permissions: contents: read` がある。セットアップは `uv sync --locked` → 合格。
+- 不合格：`.mcp.json` に `npx -y some-db-server` があり、本番のデータベースへの接続を環境変数で渡している → 不合格。取得元の更新で、書き込めるサーバーの中身が黙って変わる。
+- 境界：タグで固定しているのは `actions/*` だけで、ほかは SHA で固定している → 一部合格。GitHub 自身の actions をタグで使うのは広く受け入れられているが、手引きは SHA を勧めているので、改善案の候補にはなる。
+
+### 秘密情報のスキャンから外している範囲
+
+gitleaks の `[[allowlists]]` の `paths`・`.gitleaksignore`・`.secrets.baseline` で、何を検査から外しているかを見る（`pitfalls.secret_allowlist`）。lock ファイルや依存のフォルダを外すのはよくあるが、設定ファイルや道具の定義（`tools/binaries.toml` など）を丸ごと外すと、そこに書いた秘密情報は止まらない。
+
+#### 判定例
+- 合格：外しているのは `node_modules/` と lock ファイルだけ → 合格。
+- 不合格：`config/` を丸ごと外している → 不合格。秘密情報を書きやすい場所を検査していない。
+- 境界：ハッシュの値が並ぶファイルを誤検知のために丸ごと外している → 一部合格。ファイルごとではなく、そのルールだけを外す（`[[rules.allowlists]]`）案を出す。
+
+### 外部の内容を読む道具と、外へ送る道具の組み合わせ
+
+セッションが「手元の秘密やデータを読める」「外部の内容（Web ページ・Issue・外部の PR・MCP の取得結果）を読む」「外へ送れる（Web への送信・push・メッセージの送信）」の 3 つを同時に持つと、外部の内容に埋め込まれた指示で、データを外へ送らされるおそれがある（Simon Willison の言う lethal trifecta）。3 つのうち 1 つを外す設定があるかを見る。たとえば、外部の内容を読むサブエージェントには送る道具を渡さない、外部の PR を扱う CI では書き込みのトークンを渡さない、といった設定である。
+
+#### 判定例
+- 合格：Issue の内容を読むレビュー用のサブエージェントは `tools: Read, Grep` だけで、push や Web への送信の道具を持たない → 合格。
+- 不合格：外部の PR に反応する CI が、書き込み権限のトークンと Web の取得の道具を両方持つセッションを動かしている → 不合格。
+- 境界：社内の Issue だけを読み、外部からの投稿が無い → 一部合格。外部の人が書き込める経路があるかを利用者に確かめる。
+
 ## よくある欠陥
 
 - 禁止事項は文書にあるが、deny が無い
+- `terraform apply` は止めるが、`terraform destroy`・`terraform state` は止めていない
+- GitHub Actions をタグで参照し、`permissions:` も `timeout-minutes` も無い
+- セットアップのコマンドが lock ファイルを守らせない（`uv sync`・`npm install`）
 - deny はあるが、hooks で補うつもりだった部分が hooks 無効の環境で動いていない

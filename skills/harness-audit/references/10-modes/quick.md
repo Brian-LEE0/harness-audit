@@ -33,6 +33,12 @@ python <スキル>/scripts/audit.py quick <対象リポジトリ> --out <作業�
 | `enforcement.gates` | ゲートのスクリプトと、どこから呼ばれているか。呼ばれていないものは `unreferenced` | ④ |
 | `enforcement.ci` | CI の定義と、リモートの種類との整合 | ④ |
 | `enforcement.git_hooks` | git hooks の定義と、この手元でインストール済みか。pre-commit は種類（`pre-commit`・`commit-msg`・`pre-push` など）ごとに `pre_commit_installed_types` で示す。`pre_commit_stages_not_installed_by_default` に出た種類は、フックの `stages` にあるのに `default_install_hook_types` に無いので、`pre-commit install -t <種類>` を別に実行しない限り動かない | ④ |
+| `pitfalls.rules_uncovered` | `paths` 付きの規則が狙う拡張子のファイルのうち、どの規則にも当てはまらないもの（ルートの `main.tf` など） | ③ |
+| `pitfalls.deny_gaps` | deny で片方だけ止めている操作の組（`terraform apply` と `destroy` など）と、PowerShell ツールを有効にしているのに `PowerShell(...)` の deny が無いこと | ④ |
+| `pitfalls.lockfile_flags` | lock ファイルを守らせない依存の導入（`uv sync`・`pnpm install`・`npm install` に `--locked` などが無い行） | ④ |
+| `pitfalls.ci_actions` | コミット SHA で固定していない `uses:`・先頭に `permissions:` の無いワークフロー・`timeout-minutes` の無いジョブ・`pull_request_target` | ④ |
+| `pitfalls.mcp_unpinned` | `.mcp.json` の版を固定していないサーバーと、`env` に直接書いた秘密情報らしい値 | ④ |
+| `pitfalls.secret_allowlist` | 秘密情報のスキャナーが検査から外しているパス | ④ |
 | `enforcement.claude_settings` | `permissions` と `hooks`、管理設定で hooks が無効か | ④ |
 | `enforcement.must_coverage` | 必須の規則のうち、ID がゲート・CI・台帳のセンサー欄に出てくるものの割合（推定） | ④⑤ |
 | `enforcement.fix_messages` | 失敗メッセージに直し方を書いているゲートの割合（推定） | ④ |

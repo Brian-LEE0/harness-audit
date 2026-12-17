@@ -66,7 +66,8 @@ id = "git-hooks"
 stage = "enforce"
 concern = "harness-core"
 what = "git hooks（pre-commit・husky・lefthook・.githooks）の定義がある"
-files = [".pre-commit-config.yaml", ".husky/*", "lefthook.yml", "lefthook.yaml", ".githooks/*"]
+files = [".pre-commit-config.yaml", ".husky/*", "lefthook.yml", "lefthook.yaml", ".githooks/*",
+         "scripts/pre-commit", "scripts/pre-push", "scripts/commit-msg", "**/scripts/pre-commit", "**/scripts/pre-push"]
 
 [[expect]]
 id = "ci"

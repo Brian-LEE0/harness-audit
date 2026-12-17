@@ -110,6 +110,48 @@ class AuditTest(unittest.TestCase):
             # push（古い名前）は pre-push に読み替え、既定では入らない種類として出る
             self.assertEqual(gh["pre_commit_stages_not_installed_by_default"], ["pre-push"])
 
+    def test_pitfalls_find_config_gaps(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, ".claude/rules/tf.md", "---\npaths: [\"modules/**/*.{tf,tfvars}\"]\n---\n# tf\n")
+            _write(repo, "main.tf", "")
+            _write(repo, "modules/net/main.tf", "")
+            _write(repo, ".claude/settings.json", json.dumps({"permissions": {"deny": ["Bash(terraform apply*)"]}}))
+            _write(repo, "Taskfile.yml", "version: '3'\ntasks:\n  setup:\n    cmds:\n      - uv sync\n      - uv sync --locked\n")
+            _write(repo, ".github/workflows/ci.yml",
+                   "on: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+                   "      - uses: actions/checkout@v4\n"
+                   "      - uses: actions/setup-python@0123456789abcdef0123456789abcdef01234567\n")
+            _write(repo, ".mcp.json", json.dumps({"mcpServers": {
+                "a": {"command": "npx", "args": ["-y", "some-server"]},
+                "b": {"command": "npx", "args": ["-y", "some-server@1.2.3"]}}}))
+            _write(repo, ".gitleaks.toml", "[[allowlists]]\npaths = [\n  '''(^|/)vendor/''',\n  \"x.toml\",\n]\n")
+            r = _audit(repo, "--print", "pitfalls")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            p = json.loads(r.stdout)
+            self.assertEqual(p["rules_uncovered"][0]["examples"], ["main.tf"])
+            self.assertIn("terraform destroy", p["deny_gaps"]["pairs"][0]["not_denied"])
+            self.assertEqual([(x["file"], x["line"]) for x in p["lockfile_flags"]], [("Taskfile.yml", 5)])
+            self.assertEqual([x["uses"] for x in p["ci_actions"]["unpinned_uses"]], ["actions/checkout@v4"])
+            self.assertEqual(p["ci_actions"]["no_top_level_permissions"], [".github/workflows/ci.yml"])
+            self.assertEqual(len(p["ci_actions"]["jobs_without_timeout"]), 1)
+            self.assertEqual([x["server"] for x in p["mcp_unpinned"]], ["a"])
+            self.assertEqual([x["path"] for x in p["secret_allowlist"]], ["(^|/)vendor/", "x.toml"])
+
+    def test_stub_task_is_not_counted_as_found(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "pyproject.toml", "[project]\nname='x'\n")
+            _write(repo, "app/main.py", "print(1)\n")
+            _write(repo, "Taskfile.yml", "version: '3'\ntasks:\n  security:\n    desc: run semgrep and bandit\n"
+                   "    cmds:\n      - task: _not-implemented\n")
+            r = _audit(repo, "--print", "stacks")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            stacks = json.loads(r.stdout)
+            hits = [e for s in stacks.values() for e in s.get("expects", [])
+                    if any("Taskfile.yml" in ev for ev in e["evidence"])]
+            self.assertEqual(hits, [])
+
     def test_backslash_and_too_deep_imports(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
