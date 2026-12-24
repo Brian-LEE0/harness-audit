@@ -159,6 +159,47 @@ def _summary(r: dict, max_list: int) -> str:
     return "\n".join(lines)
 
 
+def _candidates(r: dict, max_list: int) -> str:
+    """pitfalls と complexity のうち、場所が分かる候補を「確かめた欠陥」の節の先頭に並べる。
+
+    付録 C の要約にあるだけだと、報告を書くセッションが開かずに終わることが多かった。
+    """
+    items = []
+    p = r.get("pitfalls") or {}
+    for x in (p.get("deny_gaps") or {}).get("pairs", [])[:max_list]:
+        nd = x["not_denied"] if isinstance(x["not_denied"], list) else [x["not_denied"]]
+        items.append(f"deny で片方だけ止めている：`{x['denied']}` は止めるが " +
+                     "・".join(f"`{n}`" for n in nd) + " は止めない")
+    for x in p.get("lockfile_flags", [])[:max_list]:
+        items.append(f"lock ファイルを守らせない依存の導入：`{x['file']}:{x['line']}`")
+    ca = p.get("ci_actions") or {}
+    if ca.get("unpinned_count"):
+        items.append(f"コミット SHA で固定していない GitHub Actions：{ca['unpinned_count']} 件")
+    for x in p.get("mcp_unpinned", [])[:max_list]:
+        items.append(f".mcp.json の {x['server']}：{x['why']}")
+    for x in p.get("secret_allowlist", [])[:max_list]:
+        items.append(f"秘密情報のスキャンから外している：`{x['file']}:{x['line']}` `{x['path']}`")
+    c = r.get("complexity") or {}
+    for s in c.get("stale_refs", [])[:max_list]:
+        items.append(f"文書が指すのにリポジトリに無い：`{s['path']}:{s['line']}` `{s['ref']}`")
+    for d in c.get("dead_rule_paths", [])[:max_list]:
+        items.append(f"paths がどのファイルにも当てはまらない規則：`{d['path']}` {d['paths']}")
+    for g in c.get("exact_duplicates", [])[:max_list]:
+        items.append(f"同じ文が {g['count']} か所にある：{', '.join(g['where'][:3])}")
+    for d in [d for d in c.get("near_duplicates", []) if not d["same_file"]][:max_list]:
+        items.append(f"言い回しの似た規則が別のファイルにある（食い違いの候補）：{d['a']} ≒ {d['b']}")
+    for d in c.get("exception_heavy", [])[:max_list]:
+        items.append(f"例外や条件の多い文書：`{d['path']}`（{d['exceptions']}/{d['statements']}）")
+    if c.get("over_budget"):
+        items.append(f"常に読み込まれる文書の規則の文が {c['always_loaded_statements']} 個"
+                     f"（目安 {c['always_loaded_budget']}）")
+    if not items:
+        return "スクリプトが出した候補：なし（`pitfalls`・`complexity`）。"
+    head = ("スクリプトが出した候補（`pitfalls`・`complexity`）。開いて確かめたものだけを下の表に移し、"
+            "違ったものは理由を付録 C に 1 行書く。この一覧は報告を出す前に消す。")
+    return head + "\n\n" + "\n".join(f"- [ ] {i}" for i in items)
+
+
 def render(result: dict, max_list: int) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     meta = result["meta"]
@@ -168,5 +209,6 @@ def render(result: dict, max_list: int) -> str:
             .replace("{{date}}", dt.date.today().isoformat())
             .replace("{{modes}}", "quick")
             .replace("{{config}}", meta["config"])
+            .replace("{{defect_candidates}}", _candidates(result, max_list))
             .replace("{{matrix_rows}}", _rows(result))
             .replace("{{machine_summary}}", _summary(result, max_list)))

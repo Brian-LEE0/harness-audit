@@ -157,6 +157,17 @@ class AuditTest(unittest.TestCase):
             self.assertEqual([s["ref"] for s in x["stale_refs"]], ["docs/old-guide.md"])
             self.assertEqual(x["dead_rule_paths"], [{"path": ".claude/rules/api.md", "paths": ["api/**/*.py"],
                                                      "all_dead": True}])
+            # 候補は付録 C だけでなく、報告の「確かめた欠陥」の節の先頭にも出る
+            out = Path(tempfile.mkdtemp(prefix="ha-test-out-"))
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+            subprocess.run([sys.executable, str(SCRIPTS / "audit.py"), "quick", str(repo), "--out", str(out)],
+                           check=True, capture_output=True, env=env)
+            draft = (out / "report-draft.md").read_text(encoding="utf-8")
+            sec2 = draft[draft.index("## 2."):draft.index("## 3.")]
+            self.assertIn("- [ ] 文書が指すのにリポジトリに無い：`CLAUDE.md:4` `docs/old-guide.md`", sec2)
+            self.assertIn("CLAUDE.md:3 ≒ .claude/rules/api.md:4", sec2.replace(".claude/rules/api.md:4 ≒ CLAUDE.md:3",
+                                                                               "CLAUDE.md:3 ≒ .claude/rules/api.md:4"))
+            self.assertNotIn("{{defect_candidates}}", draft)
 
     def test_stub_task_is_not_counted_as_found(self):
         with tempfile.TemporaryDirectory() as d:
