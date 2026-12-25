@@ -113,6 +113,8 @@ def collect(repo: Repo, cfg: dict) -> dict:
     inv["skills"] = skills
     inv["agents"] = [{"path": f, "lines": line_count(repo, f)}
                      for f in match_any(repo, [".claude/agents/*.md", ".github/agents/*.md"])]
+    inv["commands"] = [{"path": f, "lines": line_count(repo, f)}
+                       for f in match_any(repo, [".claude/commands/**/*.md", "**/.claude/commands/**/*.md"])]
 
     settings = {}
     for f in (".claude/settings.json", ".claude/settings.local.json"):

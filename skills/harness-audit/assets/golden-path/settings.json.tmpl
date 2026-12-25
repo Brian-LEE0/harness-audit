@@ -24,7 +24,8 @@
       "Bash(git push origin {{main}}*)",
       "Bash(git push origin HEAD:{{main}}*)",
       "Bash(git commit --no-verify*)",
-      "Read(./.env*)",
+      "Read(**/.env*)",
+      "Read({{利用者のホームにある接続設定と資格情報（例：~/.dbt/**・~/.aws/**・~/.kube/**・~/.databrickscfg）}})",
       "Read({{秘密情報や状態のファイル（例：**/*.tfstate・**/*.keystore・**/*.p12・**/kubeconfig*）}})",
       "Edit({{生成されたファイルの場所}}/**)"
     ]

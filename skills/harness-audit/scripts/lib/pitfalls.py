@@ -7,6 +7,11 @@
   timeout-minutes の無いジョブ・pull_request_target
 - mcp_unpinned：.mcp.json でバージョンを固定せずに起動するサーバー（npx -y pkg・uvx pkg・:latest のイメージ）
 - secret_allowlist：秘密情報のスキャナーが、ファイルやフォルダごと検査から外している指定
+- version_mismatch：Python・Node のバージョンが、ファイルによって違う値で書かれているもの
+  （.python-version と requires-python と ruff の target-version など）
+- hook_input_mismatch：check-json がコメント入りの JSON を、--unsafe の無い check-yaml が独自のタグを失敗にする組み合わせ
+- linter_rule_refs：規則の文書が検査として挙げる ruff の規則が、設定で有効でない・設定が足りない
+  （banned-api の無い TID251 など）・文書の一覧と select が違うもの
 """
 from __future__ import annotations
 
@@ -35,6 +40,7 @@ INSTALL_RULES = [
     (re.compile(r"\bpnpm (?:install|i)\b"), re.compile(r"--frozen-lockfile"), "pnpm install に --frozen-lockfile が無い（CI では既定で有効）"),
     (re.compile(r"\bnpm (?:install|i)\b(?!\s+-g)"), re.compile(r"$^"), "npm install を使っている（lock を守らせるなら npm ci）"),
     (re.compile(r"\byarn(?: install)?\s*$"), re.compile(r"--immutable|--frozen-lockfile"), "yarn install に --immutable が無い"),
+    (re.compile(r"\bbun (?:install|i)\b(?!\s+-g)"), re.compile(r"--frozen-lockfile"), "bun install に --frozen-lockfile が無い（bun ci でもよい）"),
     (re.compile(r"\bpoetry lock\b"), re.compile(r"--check|--no-update"), "poetry lock で lock を書き換えうる"),
     (re.compile(r"\bbundle install\b"), re.compile(r"--frozen|--deployment|BUNDLE_FROZEN"), "bundle install に --frozen が無い"),
     (re.compile(r"\bcargo (?:build|test|install)\b"), re.compile(r"--locked|--frozen"), "cargo に --locked が無い"),
@@ -108,7 +114,8 @@ def deny_gaps(repo: Repo, inv: dict) -> dict:
         # CLAUDE_CODE_USE_POWERSHELL_TOOL=1 で有効にしたときだけ、PowerShell(...) の deny が別に要る
         powershell = ("PowerShell ツールを CLAUDE_CODE_USE_POWERSHELL_TOOL=1 で有効にしているのに、PowerShell(...) の deny が無い"
                       if ps_forced else
-                      "Bash(...) の deny だけ。Windows で Git Bash があれば PowerShell ツールは無効になるので通常は問題ない")
+                      "Bash(...) の deny だけで、PowerShell(...) の deny が無い。PowerShell ツールが使えるセッションでは、同じ操作を止めない。"
+                      "利用者の環境で PowerShell ツールが使えるか（Windows・CLAUDE_CODE_USE_POWERSHELL_TOOL・セッションのツールの一覧）を確かめる")
     return {"pairs": pairs, "powershell": powershell, "powershell_forced": ps_forced}
 
 
@@ -151,6 +158,7 @@ def ci_actions(repo: Repo) -> dict:
                     no_timeout.append(f"{f}#{jm.group(1)}")
     return {"workflows": len(wfs), "unpinned_uses": unpinned[:MAX_EXAMPLES * 2], "unpinned_count": len(unpinned),
             "no_top_level_permissions": no_perms, "jobs_without_timeout": no_timeout[:MAX_EXAMPLES * 2],
+            "jobs_without_timeout_count": len(no_timeout),
             "pull_request_target": prt}
 
 
@@ -204,8 +212,156 @@ def secret_allowlist(repo: Repo) -> list[dict]:
     return out[:MAX_EXAMPLES * 2]
 
 
+def _minor(v: str) -> str | None:
+    m = re.search(r"(\d+)\.(\d+)", v) or re.match(r"py(\d)(\d+)$", v.strip())
+    return f"{m.group(1)}.{m.group(2)}" if m else None
+
+
+def version_mismatch(repo: Repo) -> list[dict]:
+    """同じランタイムのバージョンが、ファイルによって違う値で書かれているもの。"""
+    found: dict[str, list[dict]] = {"python": [], "node": []}
+
+    def add(kind: str, f: str, line: int, raw: str, ver: str | None) -> None:
+        if ver:
+            found[kind].append({"file": f, "line": line, "value": raw.strip(), "version": ver})
+
+    for f in match_any(repo, [".python-version", "**/.python-version"]):
+        text = text_of(repo, f)
+        first = (text or "").strip().splitlines()[:1]
+        if first:
+            add("python", f, 1, first[0], _minor(first[0]))
+    for f in match_any(repo, ["pyproject.toml", "**/pyproject.toml", "ruff.toml", ".ruff.toml", "mypy.ini", "setup.cfg"]):
+        text = text_of(repo, f) or ""
+        for key in ("requires-python", "target-version", "python_version"):
+            for m in re.finditer(rf"^\s*{key}\s*=\s*['\"]?([^'\"\n]+)", text, re.M):
+                add("python", f, line_no(text, m.start()), f"{key} = {m.group(1)}", _minor(m.group(1)))
+    for f in match_any(repo, [".nvmrc", ".node-version", "**/.nvmrc"]):
+        first = (text_of(repo, f) or "").strip().splitlines()[:1]
+        if first and re.search(r"\d+", first[0]):
+            found["node"].append({"file": f, "line": 1, "value": first[0], "version": re.search(r"\d+", first[0]).group()})
+    for f in match_any(repo, ["package.json", "**/package.json"]):
+        text = text_of(repo, f) or ""
+        m = re.search(r'"node"\s*:\s*"([^"]+)"', text)
+        if m and re.search(r"\d+", m.group(1)):
+            found["node"].append({"file": f, "line": line_no(text, m.start()), "value": f"engines.node {m.group(1)}",
+                                  "version": re.search(r"\d+", m.group(1)).group()})
+    out = []
+    for kind, items in found.items():
+        if len({i["version"] for i in items}) > 1:
+            out.append({"runtime": kind, "values": items[:MAX_EXAMPLES]})
+    return out
+
+
+JSONC_HINT = re.compile(r"(^|/)(tsconfig[^/]*\.json|jsconfig\.json|devcontainer\.json|\.vscode/[^/]+\.json)$")
+JSON_STRING_RE = re.compile(r'"(?:\\.|[^"\\\n])*"')
+YAML_TAG_RE = re.compile(r"!(reference|Ref|GetAtt|Sub|If|Join|Select|ImportValue|Base64|FindInMap|Equals)\b")
+
+
+def hook_input_mismatch(repo: Repo) -> list[dict]:
+    """pre-commit-hooks の検査が、リポジトリにある形式のファイルを誤って失敗にする組み合わせ。"""
+    hook_files = match_any(repo, [".pre-commit-config.yaml", "**/.pre-commit-config.yaml", "tools/**/*.py",
+                                  "scripts/**/*.py", "**/hygiene*.py"])
+    texts = {f: text_of(repo, f) or "" for f in hook_files}
+    out = []
+
+    def where(word: str) -> list[str]:
+        return [f"{f}:{line_no(t, t.find(word))}" for f, t in texts.items() if word in t]
+
+    json_hook = where("check-json") or where("check_json")
+    if json_hook:
+        # 文字列の中の `/*`（`Read(**/*.tfstate)` のような glob）や `//`（URL）はコメントではないので、
+        # 文字列を消してから探す
+        jsonc = [f for f in repo.files if f.endswith(".json") and
+                 (JSONC_HINT.search(f) or re.search(r"//|/\*", JSON_STRING_RE.sub('""', text_of(repo, f) or "")))]
+        if jsonc:
+            out.append({"hook": "check-json", "at": json_hook[:3], "files": jsonc[:MAX_EXAMPLES],
+                        "why": "コメントを含む JSON（JSONC）を厳密に読むので失敗する。exclude で外すか check-json5 を使う"})
+    yaml_hook = where("check-yaml") or where("check_yaml")
+    if yaml_hook and not any("--unsafe" in t for t in texts.values()):
+        tagged = [f for f in repo.files if f.endswith((".yml", ".yaml")) and YAML_TAG_RE.search(text_of(repo, f) or "")]
+        if tagged:
+            out.append({"hook": "check-yaml", "at": yaml_hook[:3], "files": tagged[:MAX_EXAMPLES],
+                        "why": "独自のタグ（GitLab の !reference・CloudFormation の !Ref など）を読めず失敗する。--unsafe が要る"})
+    return out
+
+
+RUFF_CITE_RE = re.compile(r"\bruff\b(?:\s+rule\s*sets?)?[\s`:]*((?:\b[A-Z]{1,5}\d{0,4}\b[\s,+/、・`]*)+)")
+
+
+def _ruff_config(repo: Repo) -> tuple[str, str, list[str], list[str]] | None:
+    for f in ["ruff.toml", ".ruff.toml", "pyproject.toml"]:
+        if f not in repo.files:
+            continue
+        text = text_of(repo, f) or ""
+        if f == "pyproject.toml" and "[tool.ruff" not in text:
+            continue
+        sel, ign = [], []
+        for key, dst in (("select", sel), ("extend-select", sel), ("ignore", ign)):
+            for m in re.finditer(rf"^\s*{key}\s*=\s*\[([^\]]*)\]", text, re.M | re.S):
+                dst += re.findall(r"['\"]([A-Z]+\d*)['\"]", m.group(1))
+        return f, text, sel, ign
+    return None
+
+
+TODO_DENY_RE = re.compile(r"禁止|書かない|使わない|残さない|forbid|prohibit|not allowed|don't|do not|never|no TODO",
+                          re.I)
+
+
+def _allows_todo_form(text: str) -> bool:
+    """文書が `TODO(...)` の形を許しているか。禁止の文の中で例に挙げているだけの行は数えない。"""
+    return any("TODO(" in ln and not TODO_DENY_RE.search(ln) for ln in text.splitlines())
+
+
+def linter_rule_refs(repo: Repo, inv: dict) -> list[dict]:
+    """規則の文書が検査として名指しする ruff の規則が、設定で有効になっているか。"""
+    cfg = _ruff_config(repo)
+    if not cfg:
+        return []
+    f_cfg, cfg_text, sel, ign = cfg
+
+    def enabled(code: str) -> bool:
+        if any(code.startswith(i) for i in ign):
+            return False
+        return any(code.startswith(s) for s in sel) or "ALL" in sel
+
+    docs = [f for f in repo.files if f.endswith(".md")]
+    out = []
+    seen = set()
+    for f in docs:
+        text = text_of(repo, f) or ""
+        if "ruff" not in text:
+            continue
+        for m in RUFF_CITE_RE.finditer(text):
+            codes = re.findall(r"\b[A-Z]{1,5}\d{0,4}\b", m.group(1))
+            sets = [c for c in codes if not re.search(r"\d", c)]
+            if len(sets) >= 5:
+                # 規則の一覧として書いた ruff の規則セットと、設定の select の差
+                extra = [s for s in sel if not re.search(r"\d", s) and s not in sets]
+                missing = [s for s in sets if s not in sel and "ALL" not in sel]
+                if extra or missing:
+                    out.append({"code": "select", "at": f"{f}:{line_no(text, m.start())}",
+                                "why": f"文書の一覧と {f_cfg} の select が違う。設定にだけある {extra}・文書にだけある {missing}"})
+            for code in codes:
+                # 同じ規則でも文書ごとに報告する。最初の文書だけにすると、別の文書の本当の食い違いが隠れる
+                if (f, code) in seen or code in {"MUST", "SHOULD", "MAY", "ID", "CI", "PR", "TS", "API"}:
+                    continue
+                seen.add((f, code))
+                at = f"{f}:{line_no(text, m.start())}"
+                if not enabled(code):
+                    out.append({"code": code, "at": at, "why": f"{f_cfg} の select で有効になっていない"})
+                elif code == "TID251" and "banned-api" not in cfg_text:
+                    out.append({"code": code, "at": at, "why": "banned-api の設定が無いので、何も禁止しない"})
+                elif code == "FIX002" and _allows_todo_form(text):
+                    out.append({"code": code, "at": at,
+                                "why": "FIX002 は形式を問わず TODO をすべて報告する。文書が許す `TODO(...)` も失敗になる"})
+    return out[:MAX_EXAMPLES * 2]
+
+
 def analyze(repo: Repo, inv: dict) -> dict:
     return {
+        "version_mismatch": version_mismatch(repo),
+        "hook_input_mismatch": hook_input_mismatch(repo),
+        "linter_rule_refs": linter_rule_refs(repo, inv),
         "rules_uncovered": rules_uncovered(repo, inv),
         "deny_gaps": deny_gaps(repo, inv),
         "lockfile_flags": lockfile_flags(repo),

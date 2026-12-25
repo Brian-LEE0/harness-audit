@@ -32,6 +32,17 @@ def _commit(root: Path) -> str:
         return ""
 
 
+PURPOSE_ALIASES = {
+    "infrastructure": "iac", "infra": "iac", "terraform": "iac", "iac-repo": "iac",
+    "web": "web-service", "webapp": "web-service", "web-app": "web-service", "service": "web-service",
+    "backend": "api", "rest-api": "api", "ui": "frontend", "spa": "frontend",
+    "data": "data-pipeline", "pipeline": "data-pipeline", "etl": "data-pipeline", "dbt": "data-pipeline",
+    "lib": "library", "package": "library", "documentation": "docs", "doc": "docs",
+    "kubernetes": "k8s-config", "k8s": "k8s-config", "helm": "k8s-config",
+    "terraform-module": "iac-module", "machine-learning": "ml",
+}
+
+
 def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
               purpose: list[str] | None = None) -> dict:
     t0 = time.time()
@@ -51,6 +62,8 @@ def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
     purposes = purpose or list((cfg.get("purpose") or {}).get("kind") or [])
     if isinstance(purposes, str):
         purposes = [purposes]
+    # よく使われる別名は正式な ID に直す（eval で `--purpose infrastructure` が 3 回続けて渡された）
+    purposes = [PURPOSE_ALIASES.get(p.lower(), p) for p in purposes]
     # 打ち間違えた目的を黙って受け取ると、その目的に当てはまらない期待がすべて N/A になる
     unknown = sorted(set(purposes) - packs.known_purposes())
     if unknown:
@@ -58,6 +71,12 @@ def run_quick(root: Path, out: Path, cfg_path: Path | None, max_list: int,
     declared = list((cfg.get("stacks") or {}).get("declared") or [])
     stacks = packs.analyze(repo, gate_files, spec_files, purposes, declared)
     langs = packs.languages(repo)
+    # パックの非機能要件（データの鮮度など）のコード上の形跡も、要約の「コード上の形跡」に入れる。
+    # measure の固定のパターンは API と基盤のものだけで、dbt の loaded_at_field などが 0 件と出ていた
+    ce = meas["nfr"]["code_evidence"]
+    for pid, st in stacks.items():
+        for n in st.get("nfr", []) if st.get("detected") else []:
+            ce[f"{pid}:{n['id']}"] = n.get("code_hits", [])
     result = {
         "meta": {"repo": str(root), "commit": _commit(root), "config": cfg_src,
                  "files_scanned": len(repo.files), "seconds": round(time.time() - t0, 1),

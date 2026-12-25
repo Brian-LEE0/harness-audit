@@ -130,7 +130,7 @@ not_needed = [
 ]
 ```
 
-`kind` は複数書ける。`audit.py quick` は `kind` を読み（`--purpose` でも指定できる）、パックの `purposes` に当てはまらない期待を N/A と表示する。モノレポでメンバーごとに目的が違うときは、全体をすべて合わせたものを `kind` に書き、メンバーごとの内訳は `notes` か AGENTS.md に書く。
+`kind` は複数書ける。`audit.py quick` は `kind` を読み（`--purpose` でも指定できる。`infrastructure` や `dbt` のようなよく使われる別名は、正式な ID に直して受け取る）、パックの `purposes` に当てはまらない期待を N/A と表示する。モノレポでメンバーごとに目的が違うときは、全体をすべて合わせたものを `kind` に書き、メンバーごとの内訳は `notes` か AGENTS.md に書く。
 
 ```toml
 [purpose]

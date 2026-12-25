@@ -138,6 +138,73 @@ class AuditTest(unittest.TestCase):
             self.assertEqual([x["server"] for x in p["mcp_unpinned"]], ["a"])
             self.assertEqual([x["path"] for x in p["secret_allowlist"]], ["(^|/)vendor/", "x.toml"])
 
+    def test_pitfalls_find_rule_config_mismatches(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, ".python-version", "3.14\n")
+            _write(repo, "pyproject.toml", "[project]\nname='x'\nrequires-python = '>=3.12'\n\n[tool.ruff]\n"
+                   "target-version = \"py312\"\n\n[tool.ruff.lint]\nselect = [\"E\", \"F\", \"I\", \"TID\", \"FIX\", \"PTH\"]\n")
+            _write(repo, "app/main.py", "print(1)\n")
+            _write(repo, "docs/rules.md", "| ID | Rule | Sensor |\n|---|---|---|\n"
+                   "| R-1 | `TODO(ISSUE-ID)` only | ruff FIX002 |\n"
+                   "| R-2 | no os.environ | ruff TID251 |\n"
+                   "| R-3 | no print | ruff T201 |\n"
+                   "| R-4 | ruff rule sets `E,F,I,TID,FIX` | ruff |\n"
+                   "| R-5 | lint | ruff (+ pylint for R0902) |\n")
+            _write(repo, ".pre-commit-config.yaml", "repos:\n  - repo: x\n    hooks:\n      - id: check-json\n"
+                   "      - id: check-yaml\n")
+            _write(repo, "tsconfig.json", "{\n  // comment\n  \"compilerOptions\": {}\n}\n")
+            _write(repo, ".gitlab-ci.yml", "test:\n  script: !reference [.base, script]\n")
+            r = _audit(repo, "--print", "pitfalls")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            p = json.loads(r.stdout)
+            vm = p["version_mismatch"][0]
+            self.assertEqual(vm["runtime"], "python")
+            self.assertEqual({v["version"] for v in vm["values"]}, {"3.14", "3.12"})
+            self.assertEqual({x["hook"] for x in p["hook_input_mismatch"]}, {"check-json", "check-yaml"})
+            refs = {x["code"]: x["why"] for x in p["linter_rule_refs"]}
+            self.assertIn("FIX002", refs)
+            self.assertIn("banned-api", refs["TID251"])
+            self.assertIn("T201", refs)
+            self.assertIn("PTH", refs["select"])
+            self.assertNotIn("R0902", refs)
+
+    def test_pitfalls_skip_false_positives(self):
+        """文字列の中の glob、TODO を禁止する文、2 つ目の文書の食い違い、目的の別名。"""
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "pyproject.toml", "[project]\nname='x'\n\n[tool.ruff.lint]\nselect = [\"E\", \"FIX\"]\n")
+            _write(repo, "app/main.py", "print(1)\n")
+            _write(repo, "AGENTS.md", "- TODO は残さない。`TODO(` の形でも書かない（ruff FIX002）\n")
+            _write(repo, "docs/z.md", "| R-9 | lint | ruff FIX002, T201 |\n")
+            _write(repo, ".pre-commit-config.yaml", "repos:\n  - repo: x\n    hooks:\n      - id: check-json\n")
+            _write(repo, ".claude/settings.json",
+                   "{\"$schema\": \"https://json.schemastore.org/claude-code-settings.json\",\n"
+                   " \"permissions\": {\"deny\": [\"Read(**/*.tfstate)\"]}}\n")
+            r = _audit(repo, "--print", "pitfalls", "--purpose", "infrastructure")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            p = json.loads(r.stdout)
+            self.assertEqual(p["hook_input_mismatch"], [])
+            refs = [(x["code"], x["at"]) for x in p["linter_rule_refs"]]
+            self.assertNotIn("FIX002", [c for c, _ in refs])
+            self.assertIn(("T201", "docs/z.md:1"), refs)
+
+    def test_done_command_strips_comments_and_flags_bun_install(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "package.json", "{\"scripts\": {\"typecheck\": \"tsc\"}}\n")
+            _write(repo, "CLAUDE.md", "```bash\nbun test\nbun run typecheck       # TypeScript type checking\n```\n")
+            _write(repo, ".github/workflows/ci.yml", "on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n"
+                   "    steps:\n      - run: bun install\n      - run: bun run typecheck\n      - run: bun test\n")
+            r = _audit(repo, "--print", "enforcement.done_command.from_entry_docs")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            cmds = {c["cmd"]: c for c in json.loads(r.stdout)}
+            self.assertTrue(cmds["bun run typecheck"]["target_defined"])
+            self.assertTrue(cmds["bun run typecheck"]["in_ci"])
+            self.assertIsNone(cmds["bun test"]["target_defined"])
+            r = _audit(repo, "--print", "pitfalls.lockfile_flags")
+            self.assertIn("bun install", r.stdout)
+
     def test_complexity_finds_duplicates_and_stale_refs(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
@@ -168,6 +235,19 @@ class AuditTest(unittest.TestCase):
             self.assertIn("CLAUDE.md:3 ≒ .claude/rules/api.md:4", sec2.replace(".claude/rules/api.md:4 ≒ CLAUDE.md:3",
                                                                                "CLAUDE.md:3 ≒ .claude/rules/api.md:4"))
             self.assertNotIn("{{defect_candidates}}", draft)
+
+    def test_pack_nfr_code_hits_reach_measure_summary(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            _write(repo, "dbt_project.yml", "name: shop\nprofile: shop\nmodel-paths: ['models']\n")
+            _write(repo, "models/staging/stg_orders.sql", "select * from {{ source('raw', 'orders') }}\n")
+            _write(repo, "models/marts/orders.sql", "select * from {{ ref('stg_orders') }}\n")
+            _write(repo, "models/staging/__sources.yml", "version: 2\nsources:\n  - name: raw\n    tables:\n"
+                   "      - name: orders\n        loaded_at_field: ordered_at\n")
+            r = _audit(repo, "--purpose", "data-pipeline", "--print", "measure.nfr.code_evidence")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            ce = json.loads(r.stdout)
+            self.assertEqual(ce.get("sql-data:freshness"), ["models/staging/__sources.yml:6"])
 
     def test_stub_task_is_not_counted_as_found(self):
         with tempfile.TemporaryDirectory() as d:

@@ -116,7 +116,7 @@ def _summary(r: dict, max_list: int) -> str:
         if ca.get("workflows"):
             lines.append(f"- GitHub Actions：コミット SHA で固定していない uses {ca['unpinned_count']} 件・"
                          f"トップに permissions の無いワークフロー {len(ca['no_top_level_permissions'])} 件・"
-                         f"timeout-minutes の無いジョブ {len(ca['jobs_without_timeout'])} 件・"
+                         f"timeout-minutes の無いジョブ {ca.get('jobs_without_timeout_count', len(ca['jobs_without_timeout']))} 件・"
                          f"pull_request_target {len(ca['pull_request_target'])} 件")
         if p.get("mcp_unpinned"):
             lines.append("- .mcp.json の注意：" + "; ".join(f"{x['server']}（{x['why']}）" for x in p["mcp_unpinned"][:max_list]))
@@ -159,6 +159,32 @@ def _summary(r: dict, max_list: int) -> str:
     return "\n".join(lines)
 
 
+def _docs_to_check(r: dict) -> str:
+    """セッションが読み込む文書の一覧。手順 3 の 1 で、全部を開いてコードと照らす。
+
+    評価の試行で、子フォルダの CLAUDE.md を開かずに終え、その中の誤りを 4 つ見落とした。
+    """
+    inv = r.get("inventory") or {}
+    e = inv.get("entry") or {}
+    groups = [
+        ("エントリーポイント", [x["path"] for x in e.get("root", [])]),
+        ("子フォルダの CLAUDE.md・AGENTS.md", [x["path"] for x in e.get("nested_claude_md", []) + e.get("nested_agents_md", [])]),
+        ("規則ファイル", [x["path"] for x in inv.get("claude_rules", [])]),
+        ("skills・サブエージェント・コマンド", [x["path"] for x in inv.get("skills", []) + inv.get("agents", [])
+                                         + inv.get("commands", [])]),
+    ]
+    lines = []
+    for label, paths in groups:
+        for p in paths[:30]:
+            lines.append(f"- [ ] {label}：`{p}`")
+        if len(paths) > 30:
+            lines.append(f"- [ ] {label}：ほか {len(paths) - 30} 件（`--print inventory` で一覧）")
+    if not lines:
+        return ""
+    return ("読み込まれる文書（手順 3 の 1）。1 つずつ開き、確かめられる記述をコードと照らしたら印を付ける。"
+            "開かなかった文書は、理由を付録に書く。この一覧も報告を出す前に消す。\n\n" + "\n".join(lines) + "\n\n")
+
+
 def _candidates(r: dict, max_list: int) -> str:
     """pitfalls と complexity のうち、場所が分かる候補を「確かめた欠陥」の節の先頭に並べる。
 
@@ -170,6 +196,8 @@ def _candidates(r: dict, max_list: int) -> str:
         nd = x["not_denied"] if isinstance(x["not_denied"], list) else [x["not_denied"]]
         items.append(f"deny で片方だけ止めている：`{x['denied']}` は止めるが " +
                      "・".join(f"`{n}`" for n in nd) + " は止めない")
+    if (p.get("deny_gaps") or {}).get("powershell"):
+        items.append(f"PowerShell ツール：{p['deny_gaps']['powershell']}")
     for x in p.get("lockfile_flags", [])[:max_list]:
         items.append(f"lock ファイルを守らせない依存の導入：`{x['file']}:{x['line']}`")
     ca = p.get("ci_actions") or {}
@@ -179,6 +207,18 @@ def _candidates(r: dict, max_list: int) -> str:
         items.append(f".mcp.json の {x['server']}：{x['why']}")
     for x in p.get("secret_allowlist", [])[:max_list]:
         items.append(f"秘密情報のスキャンから外している：`{x['file']}:{x['line']}` `{x['path']}`")
+    for x in p.get("rules_uncovered", [])[:max_list]:
+        if x.get("uncovered"):
+            items.append(f"paths 付きの規則がどれも当てはまらない {x['ext']} のファイル {x['uncovered']}/{x['files']} 件："
+                         + ", ".join(f"`{e}`" for e in x["examples"][:3]))
+    for x in p.get("version_mismatch", []):
+        items.append(f"{x['runtime']} のバージョンがファイルによって違う：" +
+                     "、".join(f"`{v['file']}:{v['line']}` {v['value']}" for v in x["values"][:4]))
+    for x in p.get("hook_input_mismatch", []):
+        items.append(f"{x['hook']}（{', '.join(x['at'])}）が失敗にするファイル：" +
+                     ", ".join(f"`{f}`" for f in x["files"][:3]) + f"。{x['why']}")
+    for x in p.get("linter_rule_refs", [])[:max_list]:
+        items.append(f"文書が検査として挙げる ruff の `{x['code']}`（`{x['at']}`）：{x['why']}")
     c = r.get("complexity") or {}
     for s in c.get("stale_refs", [])[:max_list]:
         items.append(f"文書が指すのにリポジトリに無い：`{s['path']}:{s['line']}` `{s['ref']}`")
@@ -209,6 +249,6 @@ def render(result: dict, max_list: int) -> str:
             .replace("{{date}}", dt.date.today().isoformat())
             .replace("{{modes}}", "quick")
             .replace("{{config}}", meta["config"])
-            .replace("{{defect_candidates}}", _candidates(result, max_list))
+            .replace("{{defect_candidates}}", _docs_to_check(result) + _candidates(result, max_list))
             .replace("{{matrix_rows}}", _rows(result))
             .replace("{{machine_summary}}", _summary(result, max_list)))

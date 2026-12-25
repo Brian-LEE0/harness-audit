@@ -45,7 +45,7 @@ NOT_GATE_DIR_RE = re.compile(r"(^|/)(tests?|testdata|fixtures|examples?|vendor|t
 TARGET_GATE_RE = re.compile(r"^(check|verify|lint|test|tests|fmt|format|fmt-check|format-check|typecheck|type-check|"
                             r"validate|ci|precommit|pre-commit|all|qa|quality)([:_-].*)?$", re.I)
 DONE_CMD_RE = re.compile(
-    r"(?<![\w/-])((?:make|task|just|npm run|pnpm(?: run)?|yarn|bun run|turbo(?: run)?|nx(?: run-many)?|"
+    r"(?<![\w/-])((?:make|task|just|npm run|pnpm(?: run)?|yarn|bun (?:run|test)|turbo(?: run)?|nx(?: run-many)?|"
     r"mvn|\./mvnw|gradle|\./gradlew|cargo|dotnet|go (?:test|vet)|uv run|poetry run|pytest|tox|nox|"
     r"bazel (?:test|build)|mise run|deno task|rake|composer)\b[^`\n|]{0,60})")
 GATE_NAME_RE = re.compile(r"(check|verify|lint|validate|audit|guard|gate|ensure|enforce|run_all|run-all)", re.I)
@@ -108,15 +108,18 @@ def _done_command(repo: Repo, inv: dict, runners: list[str], targets: dict[str, 
         # コマンドはコードの部分（`...` と ``` のブロック）だけから集める。本文の英語に紛れた make などを集めない
         code = "\n".join(re.findall(r"(?ms)^```[^\n]*\n(.*?)^```", text) + re.findall(r"`([^`\n]+)`", text))
         for m in DONE_CMD_RE.finditer(code):
-            cmd = m.group(1).strip()
+            cmd = re.sub(r"\s+#.*$", "", m.group(1)).strip()  # 行の末尾のシェルのコメントを外す
             if not cmd.endswith("/..."):  # go test ./... の ... は句読点ではない
                 cmd = cmd.rstrip(".,;:）)")
             parts = cmd.split()
             tgt = parts[-1] if len(parts) >= 2 else ""
+            builtin = parts[:2] == ["bun", "test"]  # bun に組み込みのテスト。package.json のスクリプトではない
             pos = text.find(cmd)
+            if builtin:
+                tgt = "bun test"
             cands.append({"cmd": cmd, "doc": f"{d}:{text.count(chr(10), 0, pos) + 1 if pos >= 0 else '?'}",
                           "target_defined": tgt in all_targets if parts[0] in ("make", "task", "just", "npm", "pnpm",
-                                                                                "yarn", "bun", "turbo", "mise", "deno") else None,
+                                                                                "yarn", "bun", "turbo", "mise", "deno") and not builtin else None,
                           "in_ci": bool(tgt) and tgt in ci_text})
     seen, uniq = set(), []
     for c in cands:
